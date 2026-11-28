@@ -202,36 +202,30 @@ function viewToday(el) {
   const cafPct = sm.count ? Math.round((sm.caf / sm.count) * 100) : 0;
   const onboarded = S.meals.length || S.txns.length || localStorage.getItem("bb.onboarded");
   if (activeMembers().length < 2 || !onboarded) return viewOnboard(el);
+  void cafPct;
   el.innerHTML = `
-  <div class="grid g-home mb">
-    <div class="card hero hero-dark">
-      <div class="lab">오늘의 밥반장 ${todayMeals.length ? `<span class="bdg done">오늘 ${todayMeals.length}건 기록됨</span>` : ""}</div>
-      ${cur ? `<div class="who"><div class="avatar">${esc(nm(cur).slice(0, 1))}</div>
-        <div class="name">${esc(nm(cur))}${/팀장$/.test(nm(cur)) ? "" : "<small>팀장</small>"}</div></div>` :
-        `<div class="who muted">활성 멤버가 없습니다. <a href="#/settings">설정</a>에서 멤버를 추가해 주세요.</div>`}
-      <div>
-        <div class="muted small" style="margin-bottom:8px">다음 순번</div>
-        <div class="queue">${S.upcoming.map((id, i) => `${i ? '<span class="arrow">›</span>' : ""}<div class="q"><span>${i + 1}</span>${esc(nm(id))}</div>`).join("") || '<span class="muted">-</span>'}</div>
+  <div class="today">
+    <div class="card hero hero-dark hero2">
+      <div class="h-top">
+        <div class="avatar">${esc(nm(cur).slice(0, 1))}</div>
+        <div class="h-who"><div class="lab">오늘의 밥반장${todayMeals.length ? ` · <span class="done-txt">${todayMeals.length}건 기록됨</span>` : ""}</div>
+          <div class="name">${esc(nm(cur))}${/팀장$/.test(nm(cur)) ? "" : "<small>팀장</small>"}</div></div>
       </div>
-      <div class="actions">
-        <button class="btn pri big" id="rec" ${cur ? "" : "disabled"}>식사 기록하기</button>
-        <button class="btn big" id="skip" ${cur ? "" : "disabled"}>건너뛰기</button>
-        <button class="btn big" id="swap" ${cur ? "" : "disabled"}>반장 바꾸기</button>
+      <div class="h-next"><span class="lab">다음</span>${S.upcoming.map((id) => `<span class="nx">${esc(nm(id))}</span>`).join('<i>›</i>')}</div>
+      <div class="h-actions">
+        <button class="btn pri" id="rec">식사 기록하기</button>
+        <button class="btn" id="skip">건너뛰기</button>
+        <button class="btn" id="swap">바꾸기</button>
       </div>
     </div>
-    <div class="card">
-      <div class="hd"><h2>${Number(month.slice(5))}월 요약</h2><span class="sp"></span><a class="link" href="#/stats">통계 ›</a></div>
-      <div class="grid g2 sum-grid">
-        <div class="stat"><div class="l">지출</div><div class="v">${won(sm.total)}<small>원</small></div></div>
-        <div class="stat"><div class="l">식사</div><div class="v">${sm.count}<small>회</small></div></div>
-        <div class="stat"><div class="l">1인 평균</div><div class="v">${won(sm.perPerson)}<small>원</small></div></div>
-        <a class="stat" href="#/settle"><div class="l">공동비 잔액 ›</div><div class="v ${S.fundBalance < 0 ? "minus" : ""}">${S.fundBalance < 0 ? "−" : ""}${won(Math.abs(S.fundBalance))}<small>원</small></div></a>
-      </div>
-      <div class="ratio-wrap"><div class="ratio"><i style="width:${cafPct}%;background:var(--caf)"></i><i style="width:${sm.count ? 100 - cafPct : 0}%;background:var(--out)"></i></div>
-        <div class="legend"><span style="--c:var(--caf)">구내식당 ${sm.caf}회</span><span style="--c:var(--out)">외식 ${sm.out}회</span></div></div>
+    <div class="card sum4">
+      <a href="#/stats"><span>${Number(month.slice(5))}월 지출</span><b>${won(sm.total)}</b></a>
+      <a href="#/meals"><span>식사</span><b>${sm.count}회</b></a>
+      <a href="#/stats"><span>1인 평균</span><b>${won(sm.perPerson)}</b></a>
+      <a href="#/fund"><span>공동비</span><b class="${S.fundBalance < 0 ? "minus" : ""}">${S.fundBalance < 0 ? "−" : ""}${won(Math.abs(S.fundBalance))}</b></a>
     </div>
-  </div>
-  <div id="home-extra"></div>`;
+    <div id="home-extra" class="home-extra"></div>
+  </div>`;
   if (cur) {
     $("#rec").onclick = () => mealForm();
     $("#skip").onclick = skipDialog;
@@ -353,7 +347,7 @@ function viewMeals(el) {
     <span class="sp"></span>
     <button class="btn pri" id="add">＋ 기록</button>
   </div>
-  <div class="card">${mealTable(meals, { footer: UI.month === "all" ? "전체" : fmtMonth(UI.month) })}</div>`;
+  <div class="card fill">${mealTable(meals, { footer: UI.month === "all" ? "전체" : fmtMonth(UI.month) })}</div>`;
   bindMonthNav(el, (m) => { UI.month = m; render(); });
   $("#ft").onchange = (e) => { f.type = e.target.value; render(); };
   $("#fl").onchange = (e) => { f.leader = e.target.value; render(); };
@@ -493,10 +487,13 @@ function viewFund(el) {
   S.txns.forEach((t) => { per[t.memberId] = (per[t.memberId] || 0) + (t.kind === "deposit" ? t.amount : -t.amount); });
   const months = [...new Set(S.txns.map((t) => t.date.slice(0, 7)))].sort().reverse();
   el.innerHTML = `
-  <div class="card stat fund-line mb"><div><div class="l">공동비 잔액</div><div class="v ${S.fundBalance < 0 ? "minus" : ""}">${S.fundBalance < 0 ? "−" : ""}${won(Math.abs(S.fundBalance))}<small>원</small></div></div>
+  <div class="card stat fund-line mb compact"><div><div class="l">공동비 잔액</div><div class="v ${S.fundBalance < 0 ? "minus" : ""}">${S.fundBalance < 0 ? "−" : ""}${won(Math.abs(S.fundBalance))}<small>원</small></div></div>
     <div class="s">입금 ${won(dep)}${ref ? ` − 환급 ${won(ref)}` : ""} − 식사 지출 ${won(spent)}${S.fundBalance < 0 ? '<br><span class="minus">잔액이 부족해요. 입금이 필요합니다.</span>' : ""}</div></div>
-  <div class="grid" style="grid-template-columns:1fr 340px;align-items:start">
-    <div class="card">
+  <div class="fund-acts mb">
+    <button class="btn pri" id="t-add">＋ 입금 / 환급</button>
+    <div class="bulk"><input type="text" inputmode="numeric" id="b-amt" value="${won(S.settings.bulkAmount)}"><button class="btn" id="b-go">${activeMembers().length}명 일괄 입금</button></div>
+  </div>
+  <div class="card fill">
       <div class="hd"><h2>입금·환급 내역</h2><span class="sp"></span>
         <select id="fm"><option value="">전체 기간</option>${months.map((x) => `<option value="${x}" ${x === month ? "selected" : ""}>${fmtMonth(x)}</option>`).join("")}</select></div>
       ${list.length ? `<div class="only-mob m-list">${list.map((t) => `<div class="m-row">
@@ -512,19 +509,8 @@ function viewFund(el) {
           <td class="act"><button class="icon-btn" data-tedit="${t.id}">${ICON.edit}</button><button class="icon-btn" data-tdel="${t.id}">${ICON.del}</button></td></tr>`).join("")}
         </tbody><tfoot><tr><td colspan="3">합계 (${list.length}건)</td><td class="num">${won(list.reduce((a, t) => a + (t.kind === "deposit" ? t.amount : -t.amount), 0))}</td><td colspan="2"></td></tr></tfoot></table>`
         : '<div class="empty">입금 내역이 없습니다.</div>'}
-    </div>
-    <div>
-      <div class="card mb"><div class="hd"><h2>입금 등록</h2></div><div class="bd">
-        <button class="btn pri" style="width:100%" id="t-add">+ 입금 / 환급 등록</button>
-        <div style="height:12px"></div>
-        <div class="muted small" style="margin-bottom:6px">일괄 입금 — 활성 멤버 ${activeMembers().length}명에게 같은 금액</div>
-        <div style="display:flex;gap:6px"><input type="text" inputmode="numeric" id="b-amt" value="${won(S.settings.bulkAmount)}" style="flex:1;min-width:0;text-align:right"><button class="btn" id="b-go">일괄 등록</button></div>
-      </div></div>
-      <div class="card"><div class="hd"><h2>팀장별 누적 입금</h2></div><div class="bd" style="padding-top:6px;padding-bottom:6px">
-        ${S.members.filter((x) => x.active || per[x.id]).map((x) => `<div class="member-row ${x.active ? "" : "off"}"><span class="nm">${esc(x.name)}</span><span class="num">${won(per[x.id] || 0)}원</span></div>`).join("") || '<div class="empty">멤버 없음</div>'}
-      </div></div>
-    </div>
   </div>`;
+  void per;
   $("#fm").onchange = (e) => { UI.fundMonth = e.target.value; render(); };
   $("#t-add").onclick = () => txnForm();
   $("#b-go").onclick = bulkDialog;
@@ -604,13 +590,13 @@ async function viewSettle(el) {
       <td>총 입금</td><td class="num">${won(f.deposit - f.refund)}원</td><td>공동비 지출</td><td class="num">${won(f.commonSpent)}원</td></tr><tr>
       <td>개인 결제</td><td class="num">${won(f.personal)}원</td><td>공동비 잔액</td><td class="num"><b>${won(f.balance)}원</b></td>${month ? "<td></td><td></td>" : ""}</tr></table>
   </div>
-  <div class="grid g4 mb screen-only">
+  <div class="grid g4 mb screen-only settle-sum">
     <div class="card stat"><div class="l">총 입금</div><div class="v">${won(f.deposit - f.refund)}<small>원</small></div>${f.refund ? `<div class="s">입금 ${won(f.deposit)} − 환급 ${won(f.refund)}</div>` : ""}${month ? `<div class="s">전월 이월 공동비 ${won(f.carry)}원</div>` : ""}</div>
     <div class="card stat"><div class="l">공동비 지출</div><div class="v">${won(f.commonSpent)}<small>원</small></div></div>
     <div class="card stat hl"><div class="l">공동비 잔액 ${month ? "(월말 기준)" : ""}</div><div class="v ${f.balance < 0 ? "minus" : ""}">${f.balance < 0 ? "−" : ""}${won(Math.abs(f.balance))}<small>원</small></div></div>
     <div class="card stat"><div class="l">개인 결제</div><div class="v">${won(f.personal)}<small>원</small></div><div class="s">개인이 먼저 낸 금액 (잔액에 +로 반영)</div></div>
   </div>
-  <div class="card">
+  <div class="card fill">
     <div class="hd screen-only"><h2>팀장별 정산 — ${period}</h2><span class="sp"></span><span class="muted small">잔액 + 남은 돈 / − 낼 돈 · 손님 몫: ${POLICY[S.settings.guestPolicy]}</span></div>
     ${r.rows.length ? `<div class="only-mob screen-only settle-cards">${r.rows.map((x) => `<div class="s-card ${x.active ? "" : "inactive"}">
         <div class="s-top"><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="muted small">(비활성)</span>'}<span class="s-bal ${sgnCls(x.balance)}">${signed(x.balance)}<small>원</small></span></div>
@@ -653,7 +639,7 @@ async function viewStats(el) {
   const yCount = r.months.reduce((a, m) => a + m.count, 0);
   const c = r.byType.cafeteria, o = r.byType.outside;
   const lmax = Math.max(1, ...r.leaders.map((x) => x[1]));
-  el.innerHTML = `
+  el.innerHTML = `<div class="fill stats-fill">
   <div class="toolbar"><div class="monthnav"><button class="btn sm" id="yp">‹</button><b>${year}년</b><button class="btn sm" id="yn">›</button></div></div>
   <div class="grid g4 mb">
     <div class="card stat"><div class="l">연간 총액</div><div class="v">${won(yTotal)}<small>원</small></div></div>
@@ -673,7 +659,7 @@ async function viewStats(el) {
         ${r.places.map((p, i) => `<tr><td>${i + 1}</td><td><b>${esc(p.place)}</b></td><td class="num">${p.count}회</td><td class="num">${won(p.amount)}</td><td class="num">${won(p.amount / p.count)}</td></tr>`).join("")}</tbody></table>`
         : '<div class="empty">기록 없음</div>'}
     </div>
-  </div>`;
+  </div></div>`;
   $("#yp").onclick = () => { UI.statsYear--; render(); };
   $("#yn").onclick = () => { UI.statsYear++; render(); };
 }
@@ -682,9 +668,11 @@ async function viewStats(el) {
 async function viewSettings(el) {
   const st = S.settings;
   const ms = S.members;
+  const SEC = UI.setSec || "members";
   el.innerHTML = `
-  <div class="grid g2" style="align-items:start">
-    <div class="card"><div class="hd"><h2>멤버 (순번 순서)</h2><span class="sp"></span><span class="muted small">활성 ${activeMembers().length}명</span></div><div class="bd">
+  <div class="subtabs set-tabs">${[["members", "멤버"], ["ops", "운영"], ["data", "데이터 · 앱"]].map(([k, t]) => `<a href="#" data-sec="${k}" class="${SEC === k ? "on" : ""}">${t}</a>`).join("")}</div>
+  <div class="grid g2 set-grid" style="align-items:start">
+    <div class="card set-sec fill ${SEC === "members" ? "on" : ""}"><div class="hd"><h2>멤버 (순번 순서)</h2><span class="sp"></span><span class="muted small">활성 ${activeMembers().length}명</span></div><div class="bd">
       ${ms.map((m, i) => `<div class="member-row ${m.active ? "" : "off"}">
         <span class="ord">${i + 1}</span><span class="nm" data-ren="${m.id}" title="눌러서 이름 수정"><span class="nm-t">${esc(m.name)}</span>${m.id === S.currentLeaderId ? '<span class="now-badge">오늘 반장</span>' : ""}</span>
         <button class="icon-btn" data-up="${i}" ${i ? "" : "disabled"} title="위로">▲</button><button class="icon-btn" data-down="${i}" ${i < ms.length - 1 ? "" : "disabled"} title="아래로">▼</button>
@@ -694,8 +682,8 @@ async function viewSettings(el) {
       <div style="display:flex;gap:8px;margin-top:14px"><input type="text" id="new-m" placeholder="새 멤버 이름" style="flex:1"><button class="btn pri" id="add-m">추가</button></div>
       <p class="hint" style="margin-bottom:0">기록이 있는 멤버는 삭제할 수 없고 비활성으로 바꿉니다. 비활성 멤버는 순번과 기본 참석자에서 빠집니다.</p>
     </div></div>
-    <div>
-      <div class="card mb"><div class="hd"><h2>운영 설정</h2></div><div class="bd">
+    <div class="set-col">
+      <div class="card mb set-sec ${SEC === "ops" ? "on" : ""}"><div class="hd"><h2>운영 설정</h2></div><div class="bd">
         <div class="form" style="grid-template-columns:130px 1fr">
           <label>구내식당 1인 단가</label><div class="amount"><input type="text" inputmode="numeric" id="s-price" value="${won(st.cafeteriaPrice)}">원</div>
           <label>일괄 입금 기본액</label><div class="amount"><input type="text" inputmode="numeric" id="s-bulk" value="${won(st.bulkAmount)}">원</div>
@@ -704,13 +692,13 @@ async function viewSettings(el) {
         </div>
         <div style="text-align:right;margin-top:14px"><button class="btn pri" id="s-save">설정 저장</button></div>
       </div></div>
-      <div class="card mb"><div class="hd"><h2>데이터 관리</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="card mb set-sec ${SEC === "data" ? "on" : ""}"><div class="hd"><h2>데이터 관리</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
         <a class="btn" href="/api/backup">백업 파일 받기 (JSON)</a>
         <button class="btn" id="restore">백업에서 복원</button><input type="file" id="restore-file" accept=".json,application/json" hidden>
         <span class="sp" style="flex:1"></span><button class="btn danger" id="reset">전체 초기화</button>
         <p class="hint" style="margin:6px 0 0;width:100%;line-height:1.6">데이터는 <b>이 기기에만</b> 저장됩니다. 휴대폰을 바꾸거나 앱·사이트 데이터를 지우면 사라지니 <b>백업 파일을 정기적으로 받아</b> 카톡이나 메일로 보관해 두세요. 새 기기에서는 "백업에서 복원"으로 옮깁니다.</p>
       </div></div>
-      <div class="card mb"><div class="hd"><h2>앱</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="card mb set-sec ${SEC === "data" ? "on" : ""}"><div class="hd"><h2>앱</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
         <label class="set-row"><div><b>웹 맛집 검색</b><div class="hint">켜면 맛집 화면과 홈에서 네이버 지도·카카오맵·구글 지도로 바로 검색할 수 있어요. 검색할 때만 휴대폰 데이터를 써요(한 번에 수 MB). 끄면 인터넷을 전혀 쓰지 않아요.</div></div>
           <span class="switch"><input type="checkbox" id="web-on" ${localStorage.getItem("bb.web") !== "0" ? "checked" : ""}><i></i></span></label>
         <div class="ver-row"><span>앱 버전 <b>${esc(window.APP_VERSION || "-")}</b><span class="hint"> · 앱을 열 때 자동으로 업데이트돼요</span></span><button class="btn sm" id="chk-upd">업데이트 확인</button></div>
@@ -718,8 +706,9 @@ async function viewSettings(el) {
       </div></div>
     </div>
   </div>
-  <details class="card log-card"><summary class="hd"><h2>변경 이력</h2><span class="sp"></span><span class="muted small">최근 200건 ›</span></summary><div class="bd"><div class="log" id="log">불러오는 중…</div></div></details>`;
+  <details class="card log-card set-sec ${SEC === "data" ? "on" : ""}"><summary class="hd"><h2>변경 이력</h2><span class="sp"></span><span class="muted small">최근 200건 ›</span></summary><div class="bd"><div class="log" id="log">불러오는 중…</div></div></details>`;
 
+  $$("[data-sec]", el).forEach((a) => (a.onclick = (e) => { e.preventDefault(); UI.setSec = a.dataset.sec; render(); }));
   const reorder = async (i, j) => {
     const ids = ms.map((m) => m.id);
     [ids[i], ids[j]] = [ids[j], ids[i]];

@@ -35,10 +35,10 @@ function backupNotice() {
 }
 
 async function renderHomeExtras(el) {
-  el.innerHTML = backupNotice() + `<div class="grid g2 mb" id="home-grid">
-    <div class="card"><div class="hd"><h2>오늘 뭐 먹지?</h2><span class="sp"></span><a class="link" href="#/food">맛집 ›</a></div>
+  el.innerHTML = backupNotice() + `<div class="grid g2 home-grid" id="home-grid">
+    <div class="card home-search-card"><div class="hd"><h2>오늘 뭐 먹지?</h2><span class="sp"></span><a class="link" href="#/food">맛집 ›</a></div>
       <div class="bd" id="home-search"><div class="muted">불러오는 중…</div></div></div>
-    <div class="card"><div class="hd"><h2>추천 맛집</h2><span class="sp"></span><a class="link" href="#/food">전체 ›</a></div>
+    <div class="card fill"><div class="hd"><h2>추천 맛집</h2><span class="sp"></span><a class="link" href="#/food">전체 ›</a></div>
       <div id="home-rec"></div></div>
   </div>`;
   await loadFood();
@@ -98,7 +98,7 @@ function searchSuggestions() {
 function searchChipsHtml(limit) {
   const sug = searchSuggestions().slice(0, limit);
   const ar = area();
-  return `<div class="ws-area">${ar === "부산" ? '<b>부산</b> 전체에서 · <span class="muted">동네를 정하면 더 정확해요</span>' : `<b>${esc(ar)}</b> 근처`} <a href="#" class="link" data-area>${ar === "부산" ? "동네 정하기" : "변경"}</a></div>
+  return `<div class="ws-area">${ar === "부산" ? '<b>부산</b> 전체에서' : `<b>${esc(ar)}</b> 근처`} <a href="#" class="link" data-area>${ar === "부산" ? "동네 정하기" : "변경"}</a></div>
     <div class="ws-chips">${sug.map((x) => `<button class="ws-chip" data-q="${esc(x.q)}" title="${esc(x.why)}"><span>${esc(x.q)}</span><i>${esc(x.why)}</i></button>`).join("")}</div>
     <div class="hint" style="margin-top:8px">누르면 ${ENGINES[engine()][0]}에서 "${esc(ar ? ar + " " : "")}메뉴 맛집"을 찾아요.</div>`;
 }
@@ -119,27 +119,22 @@ function areaDialog() {
 }
 
 function webSearchCard() {
-  const eng = engine();
-  return `<div class="card mb ws-card"><div class="hd"><h2>웹에서 맛집 찾기</h2></div><div class="bd">
-    <form class="ws-form" id="ws-form"><input type="search" id="ws-q" placeholder="메뉴나 식당 이름 (예: 국밥, 을지로 칼국수)" enterkeyhint="search">
-      <button class="btn pri" type="submit">검색</button></form>
-    <div class="seg ws-eng" id="ws-eng">${Object.entries(ENGINES).map(([k, [t]]) => `<button type="button" data-v="${k}" class="${k === eng ? "on" : ""}">${t}</button>`).join("")}</div>
-    <div class="ws-sub">${searchChipsHtml(10)}</div>
-    <div class="hint ws-foot">마음에 드는 곳을 찾았으면 <a href="#" class="link" id="ws-add">＋ 식당 등록</a>해 두세요. 평점과 방문 기록이 쌓여 추천이 정확해져요.</div>
-  </div></div>`;
+  return `<div class="ws-bar">
+    <form class="ws-form" id="ws-form"><input type="search" id="fq" value="${esc(FUI.q)}" placeholder="식당 · 메뉴 · 동네 검색" enterkeyhint="search">
+      ${webOn() ? `<button class="btn" type="button" id="ws-web" title="${ENGINES[engine()][0]}에서 검색">웹</button>` : ""}</form>
+    ${webOn() ? `<div class="ws-sub">${searchChipsHtml(12)}</div>` : ""}
+  </div>`;
 }
 
 function bindWebSearch(el) {
-  $("#ws-form", el).onsubmit = (e) => {
-    e.preventDefault();
-    const q = $("#ws-q", el).value.trim();
-    if (!q) return openSearch(`${area()} 맛집`.trim());
+  const web = $("#ws-web", el);
+  if (web) web.onclick = () => {
+    const q = $("#fq", el).value.trim();
     const isName = F.items.some((r) => r.name === q);
-    openSearch(`${area()} ${q}${isName || /맛집|식당/.test(q) ? "" : " 맛집"}`.trim());
+    openSearch(q ? `${area()} ${q}${isName || /맛집|식당/.test(q) ? "" : " 맛집"}` : `${area()} 맛집`);
   };
-  $$("#ws-eng button", el).forEach((b) => (b.onclick = () => { localStorage.setItem("bb.engine", b.dataset.v); render(); }));
-  bindSearchChips($(".ws-sub", el));
-  $("#ws-add", el).onclick = (e) => { e.preventDefault(); restaurantForm(null); };
+  $("#ws-form", el).onsubmit = (e) => { e.preventDefault(); $("#fq", el).blur(); };
+  const sub = $(".ws-sub", el); if (sub) bindSearchChips(sub);
 }
 
 function goHere(r) {
@@ -154,10 +149,11 @@ async function viewFood(el) {
   if (page() !== "food") return;
   el.innerHTML = `<div class="subtabs food-tabs" id="ftab-wrap"><div class="seg" id="ftab">
       <button data-v="rec">추천</button><button data-v="manage">관리</button></div></div>
-    <div id="fbody"></div>`;
+    <div id="fbody" class="fbody"></div>`;
   $$("#ftab button", el).forEach((b) => { b.classList.toggle("on", b.dataset.v === FUI.tab); b.onclick = () => { FUI.tab = b.dataset.v; render(); }; });
   if (FUI.tab !== "manage") FUI.tab = "rec";
   if (FUI.tab === "rec") return foodRec($("#fbody", el));
+  $("#fbody", el).classList.add("fill");
   $("#fbody", el).innerHTML = '<div id="fb-data"></div><h3 class="sec-title">지도 · 추천 점수</h3><div id="fb-map"></div>';
   foodData($("#fb-data"));
   foodMapSettings($("#fb-map"));
@@ -228,19 +224,17 @@ function foodRec(el) {
   const sel = F.byId[FUI.sel];
   const FL = [["all", "전체"], ["mine", "우리 팀"], ["model", "모범"], ["good", "착한가격"], ["safe", "안심"], ["new", "안 가본 곳"]];
   const guCount = {}; F.items.forEach((r) => { if (r.gu) guCount[r.gu] = (guCount[r.gu] || 0) + 1; });
-  el.innerHTML = (webOn() ? webSearchCard() : `<div class="card bd mb web-off muted small">웹 맛집 검색이 꺼져 있어요. <a class="link" href="#/settings">설정</a>에서 켜면 네이버 지도·카카오맵으로 바로 찾을 수 있어요.</div>`) + `
-  <h3 class="sec-title">내 맛집 목록</h3>
-  <div class="toolbar">
+  el.innerHTML = webSearchCard() + `
+  <div class="toolbar food-tools">
     <div class="seg" id="ff">${FL.map(([k, t]) => `<button data-v="${k}" class="${FUI.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <select id="fgu"><option value="">부산 전체</option>${BB.GU_LIST.filter((g) => guCount[g]).map((g) => `<option value="${g}" ${FUI.gu === g ? "selected" : ""}>${g} (${guCount[g]})</option>`).join("")}</select>
     <div class="seg" id="fs"><button data-v="score" class="${FUI.sort === "score" ? "on" : ""}">추천순</button><button data-v="near" class="${FUI.sort === "near" ? "on" : ""}">내 주변</button></div>
-    <input type="text" id="fq" placeholder="식당·메뉴·동네 검색" value="${esc(FUI.q)}" style="width:220px">
     <span class="sp"></span><span class="muted small">${list.length}곳</span>
   </div>
   ${FUI.sort === "near" ? `<div class="hint near-hint">${FUI.here ? "현재 위치에서 가까운 순이에요. 위치 정보가 있는 모범음식점 위주로 나와요." : "위치를 확인하는 중이에요…"}</div>` : ""}
 
-  ${F.items.length ? `<div class="grid food-grid">
-    <div class="card"><div class="rec-list">${list.slice(0, FUI.limit).map((r, i) => `
+  ${F.items.length ? `<div class="grid food-grid fill-wrap">
+    <div class="card fill rec-card"><div class="rec-list">${list.slice(0, FUI.limit).map((r, i) => `
       <div class="rec-item ${r.id === FUI.sel ? "on" : ""}" data-sel="${r.id}">
         <span class="rank">${i + 1}</span>
         <div class="nm"><div><b>${esc(r.name)}</b> ${badges(r)}</div>
@@ -253,7 +247,7 @@ function foodRec(el) {
       ${mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`}
     </div></div>`
     : `<div class="card empty" style="padding:36px">아직 등록한 맛집이 없어요.<br>위에서 검색해 보고 마음에 드는 곳을 등록하거나, 외식을 기록하면 자동으로 쌓여요.</div>`}`;
-  if (webOn()) bindWebSearch(el);
+  bindWebSearch(el);
   $$("#ff button", el).forEach((b) => (b.onclick = () => { FUI.filter = b.dataset.v; FUI.sel = null; FUI.limit = 60; render(); }));
   $$("#fs button", el).forEach((b) => (b.onclick = () => {
     FUI.sort = b.dataset.v; FUI.limit = 60;
