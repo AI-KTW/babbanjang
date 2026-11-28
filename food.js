@@ -242,9 +242,7 @@ function foodRec(el) {
         <div class="right"><div class="score">${r.score}</div>${r.ratingCount ? `<div class="small">${stars(r.ratingAvg)}</div>` : ""}</div>
       </div>`).join("") || '<div class="empty">조건에 맞는 식당이 없습니다.</div>'}
       ${list.length > FUI.limit ? `<button class="more-btn" id="more-list">${list.length - FUI.limit}곳 더 보기</button>` : ""}</div></div>
-    <div class="food-side">
-      ${mapBox(list, { selId: FUI.sel })}
-      ${mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`}
+    ${(() => { const side = mapBox(list, { selId: FUI.sel }) + (mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`); return side ? `<div class="food-side">${side}` : "<div hidden>"; })()}
     </div></div>`
     : `<div class="card empty" style="padding:36px">아직 등록한 맛집이 없어요.<br>위에서 검색해 보고 마음에 드는 곳을 등록하거나, 외식을 기록하면 자동으로 쌓여요.</div>`}`;
   bindWebSearch(el);
