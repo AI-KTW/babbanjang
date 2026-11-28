@@ -65,7 +65,7 @@ const ENGINES = {
   google: ["구글 지도", (q) => `https://www.google.com/maps/search/${encodeURIComponent(q)}`],
 };
 const reviewUrl = (q) => `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q)}`;
-const webOn = () => localStorage.getItem("bb.web") === "1"; // 기본은 꺼짐 (데이터 절약)
+const webOn = () => localStorage.getItem("bb.web") !== "0"; // 기본은 켜짐, 설정에서 끌 수 있음
 const engine = () => (ENGINES[localStorage.getItem("bb.engine")] ? localStorage.getItem("bb.engine") : "naver");
 const area = () => (F && F.area) || "";
 function openSearch(q, eng) {
