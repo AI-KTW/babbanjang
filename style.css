@@ -839,7 +839,7 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
 }
 /* 메뉴바를 조금 더 아래로: 홈 바 여백을 14px 줄임 */
 @media (max-width:820px){
-  :root{--sb:0px}
+  :root{--sb:5px}
   .app{bottom:calc(var(--tb) + var(--sb)) !important}
   .tabbar{height:calc(var(--tb) + var(--sb)) !important;padding-bottom:var(--sb) !important}
 }
