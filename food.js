@@ -26,34 +26,30 @@ const walkTxt = (r) => (r.walk ? `도보 ${r.walk}분` : '<span class="muted">�
 
 // ───────────── 홈: 구내식당 메뉴 + 추천 ─────────────
 function backupNotice() {
-  if (!S.local || !(S.meals.length + S.txns.length)) return "";
+  if (!S.local || S.meals.length + S.txns.length < 5) return "";
   const last = localStorage.getItem("bb.lastBackup");
   const days = last ? Math.floor((Date.now() - new Date(last)) / 86400000) : null;
   if (days !== null && days < 14) return "";
-  return `<div class="banner show backup-nag">${days === null ? "아직 백업한 적이 없어요." : `마지막 백업이 ${days}일 전이에요.`} 휴대폰을 잃어버리면 데이터도 사라지니 백업해 두세요.
-    <a class="btn sm" href="/api/backup">백업 받기</a></div>`;
+  return `<a class="backup-pill" href="/api/backup"><span>⚠︎</span>${days === null ? "아직 백업 전이에요" : `백업한 지 ${days}일 지났어요`}<b>백업하기 ›</b></a>`;
 }
 
 async function renderHomeExtras(el) {
-  el.innerHTML = backupNotice() + `<div class="grid g2 home-grid" id="home-grid">
-    <div class="card home-search-card"><div class="hd"><h2>오늘 뭐 먹지?</h2><span class="sp"></span><a class="link" href="#/food">맛집 ›</a></div>
-      <div class="bd" id="home-search"><div class="muted">불러오는 중…</div></div></div>
-    <div class="card fill"><div class="hd"><h2>추천 맛집</h2><span class="sp"></span><a class="link" href="#/food">전체 ›</a></div>
-      <div id="home-rec"></div></div>
+  el.innerHTML = backupNotice() + `<div class="card fill lunch-card" id="home-grid">
+    <div class="hd"><h2>오늘 점심 추천</h2><span class="sp"></span><a class="link" href="#/food">맛집 전체 ›</a></div>
+    <div class="bd lunch-chips" id="home-search"></div>
+    <div id="home-rec"></div>
   </div>`;
   await loadFood();
   const hs = $("#home-search");
   if (!hs) return;
-  if (webOn()) { hs.innerHTML = searchChipsHtml(6); bindSearchChips(hs); }
-  else { const c = hs.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
+  if (webOn()) { hs.innerHTML = searchChipsHtml(8); bindSearchChips(hs); } else hs.remove();
   const box = $("#home-rec");
   const pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ratingCount) && r.parts.recent === 0);
-  const top = pool.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 3);
+  const top = pool.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 5);
   box.innerHTML = top.map((r, i) => `<div class="rec-mini">
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${[r.gu, r.menu && esc(r.menu.slice(0, 20)), r.lastVisit ? `마지막 방문 ${fmtDate(r.lastVisit)}` : ""].filter(Boolean).join(" · ")}</div></div>
       <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("");
-  if (!top.length) { const c = box.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
-  const g = $("#home-grid"); if (g && !g.children.length) g.remove();
+  if (!top.length) box.innerHTML = '<div class="empty small">추천할 맛집이 없어요.</div>';
   $$("[data-go]", box).forEach((b) => (b.onclick = () => goHere(F.byId[b.dataset.go])));
 }
 

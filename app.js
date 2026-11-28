@@ -32,12 +32,18 @@ const ICON = {
   del: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
 };
 
-function toast(msg, err) {
+function toast(msg, err, action) {
   const t = document.createElement("div");
-  t.className = "toast" + (err ? " err" : "");
+  t.className = "toast" + (err ? " err" : "") + (action ? " has-act" : "");
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement("button");
+    b.textContent = action.label;
+    b.onclick = () => { t.remove(); action.fn(); };
+    t.appendChild(b);
+  }
   $("#toasts").appendChild(t);
-  setTimeout(() => t.remove(), err ? 4500 : 2500);
+  setTimeout(() => t.remove(), action ? 6000 : err ? 4500 : 2500);
 }
 
 // ───────────── 상태 / API ─────────────
@@ -205,17 +211,18 @@ function viewToday(el) {
   void cafPct;
   el.innerHTML = `
   <div class="today">
-    <div class="card hero hero-dark hero2">
+    <div class="card hero hero-dark hero2 ${todayMeals.length ? "is-done" : ""}">
       <div class="h-top">
         <div class="avatar">${esc(nm(cur).slice(0, 1))}</div>
-        <div class="h-who"><div class="lab">오늘의 밥반장${todayMeals.length ? ` · <span class="done-txt">${todayMeals.length}건 기록됨</span>` : ""}</div>
+        <div class="h-who"><div class="lab">${todayMeals.length ? "다음 밥반장" : "오늘의 밥반장"}</div>
           <div class="name">${esc(nm(cur))}${/팀장$/.test(nm(cur)) ? "" : "<small>팀장</small>"}</div></div>
+        <div class="h-tools"><button class="glass-icon" id="skip" title="건너뛰기" aria-label="건너뛰기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg></button><button class="glass-icon" id="swap" title="반장 바꾸기" aria-label="반장 바꾸기"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4L3 8l4 4"/><path d="M3 8h14"/><path d="M17 20l4-4-4-4"/><path d="M21 16H7"/></svg></button></div>
       </div>
-      <div class="h-next"><span class="lab">다음</span>${S.upcoming.map((id) => `<span class="nx">${esc(nm(id))}</span>`).join('<i>›</i>')}</div>
-      <div class="h-actions">
-        <button class="btn pri" id="rec">식사 기록하기</button>
-        <button class="btn" id="skip">건너뛰기</button>
-        <button class="btn" id="swap">바꾸기</button>
+      ${todayMeals.length ? `<button class="h-done" id="today-done">✓ 오늘 기록 완료 · ${esc(nm(todayMeals[0].leaderId))} · ${esc(todayMeals[0].place || TYPE[todayMeals[0].type])} ${won(todayMeals.reduce((a, m) => a + m.amount, 0))}원<i>›</i></button>`
+        : `<div class="h-next"><span class="lab">다음</span>${S.upcoming.map((id) => `<span class="nx">${esc(nm(id))}</span>`).join('<i>›</i>') || '<span class="nx">-</span>'}</div>`}
+      <div class="h-actions ${todayMeals.length ? "after" : ""}">
+        <button class="btn pri" id="rec-out">${todayMeals.length ? "추가 기록" : "외식 기록"}</button>
+        <button class="btn glass" id="rec-caf">구내식당 <b>${won(S.settings.cafeteriaPrice * activeMembers().length)}</b></button>
       </div>
     </div>
     <div class="card sum4">
@@ -227,12 +234,28 @@ function viewToday(el) {
     <div id="home-extra" class="home-extra"></div>
   </div>`;
   if (cur) {
-    $("#rec").onclick = () => mealForm();
+    $("#rec-out").onclick = () => mealForm(null, { type: "outside" });
+    $("#rec-caf").onclick = quickCafeteria;
     $("#skip").onclick = skipDialog;
     $("#swap").onclick = swapDialog;
+    const done = $("#today-done"); if (done) done.onclick = () => (location.hash = "#/meals");
   }
   bindMealTable(el);
   if (window.renderHomeExtras) renderHomeExtras($("#home-extra"));
+}
+
+// 구내식당 한 번에 기록: 오늘 반장, 활성 멤버 전원, 단가 × 인원, 공동비 결제 (실행 취소 가능)
+async function quickCafeteria() {
+  const prev = S.currentLeaderId;
+  const ids = activeMembers().map((m) => m.id);
+  const r = await api("POST", "meals", { date: S.today, leaderId: prev, type: "cafeteria", place: "", attendeeIds: ids, guests: 0,
+    amount: S.settings.cafeteriaPrice * ids.length, payMethod: "common", payerId: null, memo: "" });
+  toast(`구내식당 ${ids.length}명 ${won(S.settings.cafeteriaPrice * ids.length)}원 기록했어요`, false, { label: "실행 취소", fn: async () => {
+    const m = S.meals.find((x) => x.id === r.id);
+    if (m) await api("DELETE", `meals/${m.id}?version=${m.version}`);
+    if (S.members.some((x) => x.id === prev && x.active)) await api("POST", "rotation", { action: "set", leaderId: prev, reason: "기록 취소" });
+    toast("기록을 취소했어요.");
+  } });
 }
 
 // 처음 시작: 팀장이 2명 이상 될 때까지 오늘 화면에서 바로 등록
@@ -590,7 +613,7 @@ async function viewSettle(el) {
       <td>총 입금</td><td class="num">${won(f.deposit - f.refund)}원</td><td>공동비 지출</td><td class="num">${won(f.commonSpent)}원</td></tr><tr>
       <td>개인 결제</td><td class="num">${won(f.personal)}원</td><td>공동비 잔액</td><td class="num"><b>${won(f.balance)}원</b></td>${month ? "<td></td><td></td>" : ""}</tr></table>
   </div>
-  <div class="grid g4 mb screen-only settle-sum">
+  <div class="grid g4 mb screen-only settle-sum no-hl">
     <div class="card stat"><div class="l">총 입금</div><div class="v">${won(f.deposit - f.refund)}<small>원</small></div>${f.refund ? `<div class="s">입금 ${won(f.deposit)} − 환급 ${won(f.refund)}</div>` : ""}${month ? `<div class="s">전월 이월 공동비 ${won(f.carry)}원</div>` : ""}</div>
     <div class="card stat"><div class="l">공동비 지출</div><div class="v">${won(f.commonSpent)}<small>원</small></div></div>
     <div class="card stat hl"><div class="l">공동비 잔액 ${month ? "(월말 기준)" : ""}</div><div class="v ${f.balance < 0 ? "minus" : ""}">${f.balance < 0 ? "−" : ""}${won(Math.abs(f.balance))}<small>원</small></div></div>

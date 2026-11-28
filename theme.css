@@ -1,0 +1,193 @@
+/* ═══════════════════════════════════════════════════════════════
+   밥반장 v4 — 크리스탈 글래스 테마
+   은은한 색 번짐 배경 위에 반투명 유리 카드·버튼을 올립니다.
+   (style.css 다음에 로드되어 시각 요소만 덮어씁니다)
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --ink:#121826; --ink2:#4B5563; --ink3:#8A93A3;
+  --glass:rgba(255,255,255,.58); --glass-strong:rgba(255,255,255,.78); --glass-soft:rgba(255,255,255,.38);
+  --glass-line:rgba(255,255,255,.75); --glass-edge:rgba(17,24,39,.06);
+  --blur:saturate(180%) blur(22px);
+  --sheen:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 60%);
+  --shadow-glass:0 1px 0 rgba(255,255,255,.8) inset,0 10px 30px -12px rgba(30,39,51,.22),0 2px 6px -2px rgba(30,39,51,.08);
+  --accent:#EE7A30; --accent-d:#D2641D; --accent-l:rgba(238,122,48,.12);
+  --text:var(--ink); --sub:var(--ink2); --mute:var(--ink3);
+  --line:rgba(17,24,39,.08); --line2:rgba(17,24,39,.06);
+  --r:20px;
+}
+
+/* 배경: 은은한 색 번짐 (고정) */
+html{background:#EEF0F6}
+body{background:transparent;color:var(--ink)}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(40% 35% at 85% 8%,rgba(255,168,107,.55),transparent 70%),
+    radial-gradient(45% 40% at 5% 30%,rgba(129,140,248,.35),transparent 70%),
+    radial-gradient(50% 45% at 90% 75%,rgba(96,165,250,.28),transparent 70%),
+    radial-gradient(45% 40% at 15% 95%,rgba(251,191,146,.35),transparent 70%),
+    linear-gradient(180deg,#F4F1EE,#ECEFF7);}
+
+/* 유리 카드 */
+.card{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  border:1px solid var(--glass-line);box-shadow:var(--shadow-glass);border-radius:var(--r)}
+.card .hd{background:transparent}
+.card .hd h2{font-size:16px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+a.link{color:var(--accent-d);font-weight:700}
+.tbl th{color:var(--ink3)}
+.tbl tfoot td,.meal-card.total,.m-row.total,.s-card.total{background:rgba(255,255,255,.35)}
+
+/* 상단 제목줄 */
+.top{background:transparent !important;-webkit-backdrop-filter:none;backdrop-filter:none}
+.top h1{font-weight:900;letter-spacing:-.04em;color:var(--ink)}
+
+/* 버튼: 크리스탈 */
+.btn{background:var(--glass-strong);border:1px solid var(--glass-line);color:var(--ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 4px 12px -6px rgba(30,39,51,.25);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-radius:14px;font-weight:700}
+.btn:hover{background:rgba(255,255,255,.9)}
+.btn.pri{color:#fff;border:1px solid rgba(255,255,255,.35);
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 55%),linear-gradient(135deg,#F59A4E,#E5641C);
+  box-shadow:0 1px 0 rgba(255,255,255,.45) inset,0 10px 24px -10px rgba(229,100,28,.75)}
+.btn.pri:hover{background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 55%),linear-gradient(135deg,#F08A3A,#D9580F)}
+.btn.danger{color:#DC2626;background:rgba(254,242,242,.75);border-color:rgba(252,165,165,.6)}
+.btn.ghost{background:transparent;border-color:transparent;box-shadow:none}
+.btn:disabled{opacity:.45}
+.icon-btn{color:var(--ink2)}
+.icon-btn:hover{background:rgba(255,255,255,.6)}
+
+/* 입력 */
+input[type=text],input[type=number],input[type=date],input[type=month],input[type=password],input[type=search],select,textarea{
+  background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.85);box-shadow:inset 0 1px 2px rgba(17,24,39,.06);border-radius:14px;color:var(--ink)}
+input:focus,select:focus,textarea:focus{background:#fff;border-color:rgba(238,122,48,.6);box-shadow:0 0 0 4px rgba(238,122,48,.16)}
+
+/* 세그먼트·하위 탭: 유리 트랙 */
+.subtabs,.seg{background:rgba(255,255,255,.4);border:1px solid rgba(255,255,255,.7);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);
+  box-shadow:inset 0 1px 2px rgba(17,24,39,.05);border-radius:14px}
+.subtabs .seg{background:transparent;border:0;box-shadow:none}
+.subtabs>a,.seg button{color:var(--ink2);border-radius:11px}
+.subtabs>a.on,.seg button.on{background:rgba(255,255,255,.95);color:var(--ink);box-shadow:0 1px 0 #fff inset,0 2px 8px -2px rgba(30,39,51,.2)}
+.seg button.on[data-v=cafeteria]{background:linear-gradient(135deg,#7C7CF0,#5B5BD6);color:#fff}
+.seg button.on[data-v=outside]{background:linear-gradient(135deg,#F59A4E,#E5641C);color:#fff}
+
+/* 칩·배지 */
+.chip{background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.ws-chip{background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.9);box-shadow:0 2px 8px -4px rgba(30,39,51,.2)}
+.ws-chip:hover{background:#fff;border-color:rgba(238,122,48,.4)}
+.bdg{border-radius:7px}
+
+/* ── 오늘: 반장 카드 (짙은 유리) ── */
+.hero-dark{color:#fff;border:1px solid rgba(255,255,255,.18);
+  background:
+    radial-gradient(120% 120% at 100% 0%,rgba(245,154,78,.55),transparent 55%),
+    radial-gradient(90% 90% at 0% 100%,rgba(99,102,241,.35),transparent 60%),
+    linear-gradient(150deg,rgba(30,39,58,.92),rgba(17,22,34,.94));
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset,0 24px 48px -20px rgba(17,22,34,.65)}
+.hero2 .h-top{align-items:center}
+.hero2 .h-who{flex:1;min-width:0}
+.hero2 .avatar{background:linear-gradient(145deg,#FBB37A,#E5641C);box-shadow:0 0 0 4px rgba(255,255,255,.12),0 10px 22px -8px rgba(229,100,28,.8)}
+.hero2 .h-tools{display:flex;gap:8px}
+.glass-icon{width:40px;height:40px;border-radius:14px;border:1px solid rgba(255,255,255,.25);color:#fff;font-size:18px;cursor:pointer;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.06));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset}
+.glass-icon:active{transform:scale(.94)}
+.hero2 .h-next .nx{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.14)}
+.hero2 .h-actions{grid-template-columns:1fr 1fr !important;gap:10px}
+.hero2 .h-actions .btn{height:50px;font-size:15px;border-radius:16px}
+.hero-dark .btn.glass{color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.28);
+  box-shadow:0 1px 0 rgba(255,255,255,.3) inset}
+.hero-dark .btn.glass b{font-weight:800;margin-left:4px;opacity:.85;font-size:13px}
+.h-done{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 14px;border-radius:14px;cursor:pointer;font:inherit;font-size:13.5px;
+  color:#D1FAE5;background:rgba(16,185,129,.18);border:1px solid rgba(110,231,183,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h-done i{margin-left:auto;font-style:normal;opacity:.7}
+
+/* 요약 4칸 */
+.sum4{padding:6px}
+.sum4 a{border-radius:14px}
+.sum4 a:hover{background:rgba(255,255,255,.55)}
+.sum4 span{color:var(--ink3)}
+.sum4 b{color:var(--ink)}
+
+/* 오늘 점심 추천 카드 */
+.lunch-card .lunch-chips{padding:0 16px 8px}
+.lunch-card .ws-area{margin:0 0 8px;font-size:13px}
+.lunch-card .ws-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.lunch-card .ws-chips::-webkit-scrollbar{display:none}
+.lunch-card .ws-chip{padding:6px 12px;border-radius:999px;flex:none}
+.lunch-card .ws-chip i{display:none}
+.lunch-card .hint{display:none}
+.rec-mini{border-bottom:1px solid var(--line2)}
+.rank{background:linear-gradient(145deg,#2A3447,#151B27)}
+.score{color:var(--accent-d)}
+
+/* 목록 */
+.rec-item{border-bottom:1px solid var(--line2)}
+.rec-item.on{background:rgba(238,122,48,.08)}
+.rec-item .rank{background:rgba(17,24,39,.08);color:var(--ink2)}
+.rec-item.on .rank{background:linear-gradient(145deg,#F59A4E,#E5641C);color:#fff}
+.meal-card,.m-list .m-row,.settle-cards .s-card{border-bottom:1px solid var(--line2)}
+.s-grid span{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8)}
+.member-row{border-bottom:1px solid var(--line2)}
+.member-row .ord{background:rgba(255,255,255,.7)}
+.detail .box{background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.8)}
+.web-links a{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.9)}
+.web-links a:first-child{background:rgba(220,252,231,.75);border-color:rgba(134,239,172,.6)}
+
+/* 팝업(시트): 두꺼운 유리 */
+.modal-bg{background:rgba(15,20,32,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.modal{background:rgba(250,250,252,.82);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
+  border:1px solid rgba(255,255,255,.85);box-shadow:0 30px 60px -20px rgba(15,20,32,.45)}
+.modal .mf{border-top:1px solid var(--line2)}
+.menu-list a,.menu-list button{border-bottom:1px solid var(--line2)}
+
+/* 토스트: 유리 + 실행 취소 */
+.toast{background:rgba(18,24,38,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.12);
+  border-radius:16px;box-shadow:0 12px 30px -10px rgba(0,0,0,.4)}
+.toast.has-act{display:flex;align-items:center;gap:14px}
+.toast button{margin-left:auto;background:rgba(255,255,255,.14);color:#FDBA8C;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 12px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap}
+
+/* 처음 시작 카드 */
+.onboard .ob-form input{background:rgba(255,255,255,.12)}
+
+/* ── PC 사이드바 ── */
+.side{background:linear-gradient(180deg,rgba(24,31,45,.92),rgba(17,22,34,.95));-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.nav a.on{background:rgba(255,255,255,.1)}
+
+/* ── 휴대폰 ── */
+@media (max-width:820px){
+  .card{border-radius:22px}
+  .top h1{font-size:26px}
+  /* 떠 있는 유리 메뉴바 */
+  .tabbar{background:transparent !important;border:0 !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;
+    padding-left:12px !important;padding-right:12px !important}
+  .tabbar::before{content:"";position:absolute;left:12px;right:12px;top:4px;bottom:calc(var(--sb) + 2px);border-radius:22px;z-index:-1;
+    background:rgba(255,255,255,.62);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
+    border:1px solid rgba(255,255,255,.85);box-shadow:0 1px 0 #fff inset,0 12px 30px -12px rgba(30,39,51,.35)}
+  .tabbar a{color:var(--ink3);position:relative}
+  .tabbar a.on{color:var(--accent-d)}
+  .tabbar a.on::after{content:"";position:absolute;top:8px;left:50%;width:44px;height:32px;transform:translateX(-50%);border-radius:12px;z-index:-1;
+    background:rgba(238,122,48,.13)}
+  .tabbar a svg{width:23px;height:23px}
+  /* 오늘 화면 간격 */
+  .today{gap:10px}
+  .hero2{padding:16px 16px 14px !important;gap:12px}
+  .hero2 .name{font-size:clamp(24px,7.4vw,30px)}
+  .lunch-card{flex:1 1 auto}
+  .lunch-card .hd{padding:14px 16px 6px}
+  .home-extra{flex:1;min-height:0;display:flex;flex-direction:column}
+  .home-extra>.card{flex:1 1 auto;min-height:0;overflow-y:auto}
+  .toasts{bottom:calc(var(--tb) + var(--sb) + 14px - var(--gap,0px))}
+}
+@media (max-width:360px){
+  .glass-icon{width:36px;height:36px;font-size:16px}
+  .hero2 .h-actions .btn{height:46px;font-size:14px}
+}
+/* v4 다듬기 */
+.glass-icon{display:grid;place-items:center}
+.settle-sum.no-hl .stat.hl{border-top:1px solid var(--glass-line) !important}
+.backup-pill{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:9px 14px;border-radius:14px;text-decoration:none;font-size:13px;font-weight:600;
+  color:#92400E;background:rgba(254,243,199,.7);border:1px solid rgba(253,230,138,.9);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.backup-pill b{margin-left:auto;color:#B45309;font-weight:800}
+.hero2 .h-actions.after{grid-template-columns:1fr auto !important}
+.hero2 .h-actions.after #rec-caf{padding:0 14px;font-size:13.5px}
+@media (max-width:820px){ .home-extra>.backup-pill{flex:none} }
