@@ -15,7 +15,6 @@ const fileB64 = (file) => new Promise((res, rej) => {
   r.onerror = rej;
   r.readAsDataURL(file);
 });
-const mondayOf = (iso) => { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d); };
 
 async function loadFood() {
   const res = await fetch("/api/food");
@@ -37,77 +36,114 @@ function backupNotice() {
 }
 
 async function renderHomeExtras(el) {
-  const menu = S.todayMenu || [];
-  el.innerHTML = backupNotice() + `<div class="grid g2 mb">
-    <div class="card"><div class="hd"><h2>오늘의 구내식당</h2><span class="sp"></span><a class="link" href="#" id="m-week">이번 주 ›</a></div>
-      <div class="bd">${menu.length ? menu.map((m) => `<div class="menu-row"><span class="bdg caf">${esc(m.course)}</span><span>${esc(m.items)}</span></div>`).join("")
-        : '<div class="muted" style="padding:6px 0">오늘 식단이 없습니다. 주간 식단표(CSV)를 올려 주세요.</div>'}
-        <div class="menu-actions"><button class="btn" id="m-rec" ${S.currentLeaderId ? "" : "disabled"}>구내식당으로 기록</button><button class="btn ghost" id="m-up">식단표 올리기</button></div></div></div>
-    <div class="card"><div class="hd"><h2>오늘의 추천 맛집</h2><span class="sp"></span><a class="btn sm ghost" href="#/food">전체 보기 ›</a></div>
-      <div id="home-rec"><div class="empty">불러오는 중…</div></div></div>
+  el.innerHTML = backupNotice() + `<div class="grid g2 mb" id="home-grid">
+    <div class="card"><div class="hd"><h2>오늘 뭐 먹지?</h2><span class="sp"></span><a class="link" href="#/food">맛집 ›</a></div>
+      <div class="bd" id="home-search"><div class="muted">불러오는 중…</div></div></div>
+    <div class="card"><div class="hd"><h2>추천 맛집</h2><span class="sp"></span><a class="link" href="#/food">전체 ›</a></div>
+      <div id="home-rec"></div></div>
   </div>`;
-  $("#m-up").onclick = menuUploadDialog;
-  $("#m-week").onclick = (e) => { e.preventDefault(); menuWeekDialog(); };
-  $("#m-rec").onclick = () => mealForm(null, { type: "cafeteria", place: "" });
   await loadFood();
+  const hs = $("#home-search");
+  if (!hs) return;
+  hs.innerHTML = searchChipsHtml(6);
+  bindSearchChips(hs);
   const box = $("#home-rec");
-  if (!box) return;
   const top = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ytVideos || r.ratingCount))
     .sort((a, b) => b.score - a.score).slice(0, 3);
-  box.innerHTML = top.length ? top.map((r, i) => `<div class="rec-mini">
+  box.innerHTML = top.map((r, i) => `<div class="rec-mini">
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${r.menu ? esc(r.menu) + " · " : ""}${walkTxt(r)}${r.lastVisit ? ` · 마지막 방문 ${fmtDate(r.lastVisit)}` : ""}</div></div>
-      <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("")
-    : "";
-  if (!top.length) { const c = box.closest(".card"); if (c) { c.parentElement.classList.remove("g2"); c.remove(); } }
+      <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("");
+  if (!top.length) { const c = box.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
   $$("[data-go]", box).forEach((b) => (b.onclick = () => goHere(F.byId[b.dataset.go])));
+}
+
+// ───────────── 웹 맛집 검색 (네이버 지도 · 카카오맵 · 구글 지도) ─────────────
+const ENGINES = {
+  naver: ["네이버 지도", (q) => `https://map.naver.com/p/search/${encodeURIComponent(q)}`],
+  kakao: ["카카오맵", (q) => `https://map.kakao.com/?q=${encodeURIComponent(q)}`],
+  google: ["구글 지도", (q) => `https://www.google.com/maps/search/${encodeURIComponent(q)}`],
+};
+const reviewUrl = (q) => `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q)}`;
+const engine = () => (ENGINES[localStorage.getItem("bb.engine")] ? localStorage.getItem("bb.engine") : "naver");
+const area = () => (F && F.area) || "";
+function openSearch(q, eng) {
+  window.open(ENGINES[eng || engine()][1](q), "_blank", "noopener");
+}
+
+const BASIC_MENUS = ["국밥", "칼국수", "돈까스", "백반", "쌀국수", "초밥", "짬뽕", "제육볶음", "샐러드", "부대찌개", "김치찌개", "비빔밥", "우동", "수제버거", "마라탕"];
+const SEASON = { 6: ["냉면", "콩국수", "물회"], 7: ["냉면", "콩국수", "삼계탕"], 8: ["냉면", "콩국수", "삼계탕"],
+  11: ["순대국", "칼국수", "샤브샤브"], 12: ["순대국", "샤브샤브", "곰탕"], 1: ["곰탕", "갈비탕", "샤브샤브"], 2: ["곰탕", "만둣국", "갈비탕"] };
+const menuWords = (txt) => String(txt || "").split(/[,·/|]+/).map((w) => w.trim()).filter((w) => w && w.length <= 10);
+
+/** 내 기록으로 검색어 만들기: 좋아한 메뉴, 오랜만인 메뉴, 제철·새 메뉴 (최근 2주에 먹은 메뉴는 뺌) */
+function searchSuggestions() {
+  const today = new Date(S.today + "T00:00:00");
+  const days = (d) => (d ? (today - new Date(d + "T00:00:00")) / 86400000 : 1e9);
+  const recentDays = (F && F.weights.recentDays) || 14;
+  const items = (F && F.items) || [];
+  const recent = new Set();
+  items.filter((r) => days(r.lastVisit) < recentDays).forEach((r) => menuWords(r.menu).forEach((w) => recent.add(w)));
+  const seen = new Set(), out = [];
+  const add = (q, why) => { if (!q || seen.has(q) || recent.has(q)) return; seen.add(q); out.push({ q, why }); };
+  items.filter((r) => r.ratingAvg >= 4).sort((a, b) => b.ratingAvg - a.ratingAvg).forEach((r) => menuWords(r.menu).forEach((w) => add(w, "팀이 좋아한 메뉴")));
+  items.filter((r) => r.teamVisits && days(r.lastVisit) >= 30).sort((a, b) => b.teamVisits - a.teamVisits).forEach((r) => menuWords(r.menu).forEach((w) => add(w, "오랜만에")));
+  (SEASON[today.getMonth() + 1] || []).forEach((w) => add(w, "제철"));
+  const eaten = new Set(items.filter((r) => r.teamVisits).flatMap((r) => menuWords(r.menu)));
+  BASIC_MENUS.filter((w) => !eaten.has(w)).forEach((w) => add(w, "새로운 메뉴"));
+  BASIC_MENUS.forEach((w) => add(w, "인기 메뉴"));
+  return out;
+}
+
+function searchChipsHtml(limit) {
+  const sug = searchSuggestions().slice(0, limit);
+  const ar = area();
+  return `<div class="ws-area">${ar ? `<b>${esc(ar)}</b> 근처` : '<span class="muted">사무실 근처 지역을 정하면 더 정확해요</span>'} <a href="#" class="link" data-area>${ar ? "변경" : "지역 정하기"}</a></div>
+    <div class="ws-chips">${sug.map((x) => `<button class="ws-chip" data-q="${esc(x.q)}" title="${esc(x.why)}"><span>${esc(x.q)}</span><i>${esc(x.why)}</i></button>`).join("")}</div>
+    <div class="hint" style="margin-top:8px">누르면 ${ENGINES[engine()][0]}에서 "${esc(ar ? ar + " " : "")}메뉴 맛집"을 찾아요.</div>`;
+}
+
+function bindSearchChips(root) {
+  $$("[data-q]", root).forEach((b) => (b.onclick = () => openSearch(`${area()} ${b.dataset.q} 맛집`.trim())));
+  $$("[data-area]", root).forEach((a) => (a.onclick = (e) => { e.preventDefault(); areaDialog(); }));
+}
+
+function areaDialog() {
+  const m = modal({ title: "검색 지역", size: "sm",
+    body: `<p class="muted" style="margin-top:0">사무실 근처 동네나 역 이름을 적어 주세요. 맛집 검색어 앞에 붙어요.</p>
+      <input type="text" id="ar-v" value="${esc(area())}" placeholder="예: 광화문, 종로3가역, 여의도동" style="width:100%" maxlength="40">`,
+    foot: `<button class="btn" data-close>취소</button><button class="btn pri" id="ok">저장</button>` });
+  const go = async () => { await api("PUT", "food/settings", { area: $("#ar-v", m).value }); closeModal(); await loadFood(); render(); toast("지역을 저장했어요."); };
+  $("#ok", m).onclick = go;
+  $("#ar-v", m).onkeydown = (e) => e.key === "Enter" && go();
+}
+
+function webSearchCard() {
+  const eng = engine();
+  return `<div class="card mb ws-card"><div class="hd"><h2>웹에서 맛집 찾기</h2></div><div class="bd">
+    <form class="ws-form" id="ws-form"><input type="search" id="ws-q" placeholder="메뉴나 식당 이름 (예: 국밥, 을지로 칼국수)" enterkeyhint="search">
+      <button class="btn pri" type="submit">검색</button></form>
+    <div class="seg ws-eng" id="ws-eng">${Object.entries(ENGINES).map(([k, [t]]) => `<button type="button" data-v="${k}" class="${k === eng ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="ws-sub">${searchChipsHtml(10)}</div>
+    <div class="hint ws-foot">마음에 드는 곳을 찾았으면 <a href="#" class="link" id="ws-add">＋ 식당 등록</a>해 두세요. 평점과 방문 기록이 쌓여 추천이 정확해져요.</div>
+  </div></div>`;
+}
+
+function bindWebSearch(el) {
+  $("#ws-form", el).onsubmit = (e) => {
+    e.preventDefault();
+    const q = $("#ws-q", el).value.trim();
+    if (!q) return openSearch(`${area()} 맛집`.trim());
+    const isName = F.items.some((r) => r.name === q);
+    openSearch(`${area()} ${q}${isName || /맛집|식당/.test(q) ? "" : " 맛집"}`.trim());
+  };
+  $$("#ws-eng button", el).forEach((b) => (b.onclick = () => { localStorage.setItem("bb.engine", b.dataset.v); render(); }));
+  bindSearchChips($(".ws-sub", el));
+  $("#ws-add", el).onclick = (e) => { e.preventDefault(); restaurantForm(null); };
 }
 
 function goHere(r) {
   if (!S.currentLeaderId) return toast("활성 멤버가 없습니다.", true);
   mealForm(null, { type: "outside", place: r.name });
-}
-
-async function menuWeekDialog() {
-  let day = S.today;
-  const m = modal({ title: "주간 식단", body: '<div id="wk"></div>', foot: `<button class="btn" id="wp">‹ 지난주</button><button class="btn" id="wn">다음 주 ›</button><span class="sp"></span><button class="btn" data-close>닫기</button>` });
-  const draw = async () => {
-    const r = await (await fetch(`/api/menu?week=1&date=${day}`)).json();
-    const mon = mondayOf(day);
-    const days = [...Array(5)].map((_, i) => { const d = new Date(mon + "T00:00:00"); d.setDate(d.getDate() + i); return ymd(d); });
-    $("#wk", m).innerHTML = `<div class="muted" style="margin-bottom:10px">${fmtDate(days[0])} ~ ${fmtDate(days[4])}</div>` + (r.items.length
-      ? `<table class="tbl"><tbody>${days.map((d) => { const its = r.items.filter((x) => x.date === d); return `<tr${d === S.today ? ' class="today-row"' : ""}><td style="width:90px"><b>${fmtDate(d)}</b></td><td>${its.map((x) => `<div class="menu-row"><span class="bdg caf">${esc(x.course)}</span>${esc(x.items)}</div>`).join("") || '<span class="muted">-</span>'}</td></tr>`; }).join("")}</tbody></table>`
-      : '<div class="empty">이 주의 식단이 없습니다.</div>');
-  };
-  const shift = (k) => { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + 7 * k); day = ymd(d); draw(); };
-  $("#wp", m).onclick = () => shift(-1);
-  $("#wn", m).onclick = () => shift(1);
-  draw();
-}
-
-function menuUploadDialog() {
-  const m = modal({ title: "식단표 올리기",
-    body: `<div class="form" style="grid-template-columns:110px 1fr">
-      <label>CSV 파일</label><input type="file" id="mu-f" accept=".csv,.txt,text/csv">
-      <label>그 주 월요일</label><div><input type="date" id="mu-w" value="${mondayOf(S.today)}"><div class="hint">머리글에 요일(월, 화…)만 있을 때 사용합니다. 날짜가 있으면 무시됩니다.</div></div></div>
-      <div class="hint" style="margin-top:12px;line-height:1.7">지원 형식 — <b>가로형</b>: 첫 줄에 날짜·요일, 아래 줄마다 반찬 (첫 열은 중식/석식 같은 구분)<br>
-      <b>세로형</b>: 날짜, (구분), 메뉴 열. 엑셀 파일은 'CSV(쉼표로 분리)'로 저장해서 올려 주세요. 같은 날짜의 기존 식단은 바뀝니다.</div>
-      <div id="mu-pv" style="margin-top:14px"></div>`,
-    foot: `<button class="btn" data-close>취소</button><button class="btn" id="mu-p">미리 보기</button><button class="btn pri" id="mu-s" disabled>저장</button>` });
-  const send = async (dry) => {
-    const f = $("#mu-f", m).files[0];
-    if (!f) return toast("파일을 골라 주세요.", true);
-    const r = await api("POST", "menu/import", { data: await fileB64(f), weekStart: $("#mu-w", m).value, dryRun: dry });
-    return r;
-  };
-  $("#mu-p", m).onclick = async () => {
-    const r = await send(true);
-    if (!r) return;
-    const dates = [...new Set(r.items.map((x) => x.date))];
-    $("#mu-pv", m).innerHTML = `<b>${dates.length}일 치 식단</b><table class="tbl" style="margin-top:6px"><tbody>${r.items.map((x) => `<tr><td>${fmtDate(x.date)}</td><td><span class="bdg caf">${esc(x.course)}</span></td><td>${esc(x.items)}</td></tr>`).join("")}</tbody></table>`;
-    $("#mu-s", m).disabled = false;
-  };
-  $("#mu-f", m).onchange = () => ($("#mu-s", m).disabled = true);
-  $("#mu-s", m).onclick = async () => { await send(false); closeModal(); toast("식단표를 저장했습니다."); };
 }
 
 // ───────────── 맛집 화면 ─────────────
@@ -166,11 +202,12 @@ function foodRec(el) {
   if (FUI.sel == null || !F.byId[FUI.sel]) FUI.sel = list[0]?.id ?? null;
   const sel = F.byId[FUI.sel];
   const FL = [["all", "전체"], ["gov", "공무원"], ["yt", "유튜브"], ["cert", "인증"], ["new", "안 가본 곳"]];
-  el.innerHTML = `
+  el.innerHTML = webSearchCard() + `
+  <h3 class="sec-title">내 맛집 목록</h3>
   <div class="toolbar">
     <div class="seg" id="ff">${FL.map(([k, t]) => `<button data-v="${k}" class="${FUI.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg" id="fs"><button data-v="score" class="${FUI.sort === "score" ? "on" : ""}">점수순</button><button data-v="walk" class="${FUI.sort === "walk" ? "on" : ""}">거리순</button></div>
-    <input type="text" id="fq" placeholder="식당·메뉴·주소 검색" value="${esc(FUI.q)}" style="width:220px">
+    <input type="text" id="fq" placeholder="내 목록에서 찾기" value="${esc(FUI.q)}" style="width:220px">
     <span class="sp"></span><span class="muted small">${list.length}곳</span>
   </div>
   ${F.items.length ? `<div class="grid food-grid">
@@ -185,7 +222,8 @@ function foodRec(el) {
       ${mapBox(list, { selId: FUI.sel }) || (FUI.sort === "walk" ? "" : `<div class="card bd muted small mb">지도 이미지를 올리면 핀으로 볼 수 있습니다. <a href="#/food" id="go-map">지도 설정 ›</a></div>`)}
       ${mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`}
     </div></div>`
-    : `<div class="card empty" style="padding:50px">아직 맛집 데이터가 없습니다.<br><br><button class="btn pri" id="go-data">맛집 데이터 가져오기</button></div>`}`;
+    : `<div class="card empty" style="padding:36px">아직 등록한 맛집이 없어요.<br>위에서 검색해 보고 마음에 드는 곳을 등록하거나, 외식을 기록하면 자동으로 쌓여요.</div>`}`;
+  bindWebSearch(el);
   $$("#ff button", el).forEach((b) => (b.onclick = () => { FUI.filter = b.dataset.v; FUI.sel = null; render(); }));
   $$("#fs button", el).forEach((b) => (b.onclick = () => { FUI.sort = b.dataset.v; render(); }));
   const fq = $("#fq", el);
@@ -196,6 +234,11 @@ function foodRec(el) {
   const gm = $("#go-map", el); if (gm) gm.onclick = (e) => { e.preventDefault(); FUI.tab = "manage"; render(); };
   if (sel && !mobile) bindDetail(sel);
 }
+
+const placeQuery = (r) => {
+  const addr = (r.address || "").split(/\s+/).filter((w) => /(구|동|로|길)$/.test(w)).slice(0, 2).join(" ");
+  return `${r.name} ${addr || area()}`.trim();
+};
 
 function detailCard(r) {
   const me = S.members.find((m) => m.name === actor());
@@ -225,6 +268,7 @@ function detailCard(r) {
         </div></div>
       <details class="small"><summary class="muted">점수 계산 내역</summary>
         ${Object.entries(r.parts).map(([k, v]) => `<div class="kv"><span>${P[k]}</span><span class="${v < 0 ? "minus" : ""}">${v > 0 ? "+" : ""}${v}</span></div>`).join("")}</details>
+      <div class="ws-links">${Object.entries(ENGINES).map(([k, [t, url]]) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(url(placeQuery(r)))}">${t}</a>`).join("")}<a class="btn sm" target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}">블로그 리뷰</a></div>
       <div class="actions" style="margin-top:14px"><button class="btn pri" id="d-go">오늘 여기로 가기</button><button class="btn" id="d-edit">정보 수정</button><button class="btn" id="d-yt">유튜브 정보</button></div>
     </div></div>`;
 }

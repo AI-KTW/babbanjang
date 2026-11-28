@@ -635,7 +635,7 @@
     const imports = [...this.db.imports].sort((a, b) => b.id - a.id).map(clone);
     return { items, weights: w, office: { ...office, pos: pinPos(office, mp) },
       map: { ...mp, hasImage: !!(mp.mime && this.db.mapImage), url: mp.mime && this.db.mapImage ? `data:${mp.mime};base64,${this.db.mapImage}` : null },
-      imports, maxVisits, certKinds: CERT_KINDS };
+      imports, maxVisits, certKinds: CERT_KINDS, area: st.foodArea || "" };
   };
   P.importPreview = function (b) {
     if (!["gov", "cert"].includes(b.kind)) throw new ApiError(400, "가져오기 종류가 올바르지 않습니다.");
@@ -774,6 +774,7 @@
       st.foodWeights = w;
     }
     if (b.office) st.office = { ...st.office, ...b.office };
+    if ("area" in b) st.foodArea = String(b.area || "").trim().slice(0, 40);
     if (b.map) {
       const mp = { ...st.map };
       for (const k of ["widthM", "bounds"]) if (k in b.map) mp[k] = b.map[k];
@@ -781,7 +782,7 @@
       if (bd && !(bd.north > bd.south && bd.east > bd.west)) throw new ApiError(400, "지도 경계 좌표를 확인해 주세요. (북 > 남, 동 > 서)");
       st.map = mp;
     }
-    this.log(actor, "맛집 설정", ["weights", "office", "map"].filter((k) => k in b).join(", "));
+    this.log(actor, "맛집 설정", ["weights", "office", "map", "area"].filter((k) => k in b).join(", "));
   };
   P.saveMap = function (b, actor) {
     const mime = String(b.mime || "");
