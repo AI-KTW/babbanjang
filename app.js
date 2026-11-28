@@ -200,12 +200,14 @@ function viewToday(el) {
   const sm = monthSummary(month);
   const todayMeals = S.meals.filter((m) => m.date === S.today);
   const cafPct = sm.count ? Math.round((sm.caf / sm.count) * 100) : 0;
+  const onboarded = S.meals.length || S.txns.length || localStorage.getItem("bb.onboarded");
+  if (activeMembers().length < 2 || !onboarded) return viewOnboard(el);
   el.innerHTML = `
   <div class="grid g-home mb">
     <div class="card hero hero-dark">
       <div class="lab">오늘의 밥반장 ${todayMeals.length ? `<span class="bdg done">오늘 ${todayMeals.length}건 기록됨</span>` : ""}</div>
       ${cur ? `<div class="who"><div class="avatar">${esc(nm(cur).slice(0, 1))}</div>
-        <div class="name">${esc(nm(cur))}<small>팀장</small></div></div>` :
+        <div class="name">${esc(nm(cur))}${/팀장$/.test(nm(cur)) ? "" : "<small>팀장</small>"}</div></div>` :
         `<div class="who muted">활성 멤버가 없습니다. <a href="#/settings">설정</a>에서 멤버를 추가해 주세요.</div>`}
       <div>
         <div class="muted small" style="margin-bottom:8px">다음 순번</div>
@@ -237,6 +239,36 @@ function viewToday(el) {
   }
   bindMealTable(el);
   if (window.renderHomeExtras) renderHomeExtras($("#home-extra"));
+}
+
+// 처음 시작: 팀장이 2명 이상 될 때까지 오늘 화면에서 바로 등록
+function viewOnboard(el) {
+  const act = activeMembers();
+  const inactive = S.members.filter((m) => !m.active);
+  el.innerHTML = `
+  <div class="card hero hero-dark onboard">
+    <div class="lab">시작하기</div>
+    <div class="ob-title">밥반장 순번을 만들어 볼까요?</div>
+    <p class="ob-desc">팀장 이름을 <b>순번 순서대로</b> 추가하세요. 2명 이상이면 바로 시작할 수 있어요.</p>
+    ${act.length ? `<div class="queue">${act.map((m, i) => `<div class="q"><span>${i + 1}</span>${esc(m.name)}</div>`).join("")}</div>` : ""}
+    <form class="ob-form" id="ob-form">
+      <input type="text" id="ob-name" placeholder="${act.length ? `${act.length + 1}번째 팀장 이름` : "첫 번째 팀장 이름"}" autocomplete="off" enterkeyhint="done" maxlength="30">
+      <button class="btn pri" type="submit">추가</button>
+    </form>
+    ${act.length >= 2 ? `<button class="btn big ob-start" id="ob-start">이 순서로 시작하기 →</button>` : ""}
+    ${inactive.length ? `<p class="ob-desc small">쉬는 중인 멤버 ${inactive.length}명은 <a href="#/settings">설정</a>에서 다시 켤 수 있어요.</p>` : ""}
+    <p class="ob-desc small">이전에 쓰던 데이터가 있다면 <a href="#/settings">설정 → 백업에서 복원</a>으로 가져오세요.</p>
+  </div>`;
+  $("#ob-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const v = $("#ob-name").value.trim();
+    if (!v) return $("#ob-name").focus();
+    await api("POST", "members", { name: v });
+    const n = $("#ob-name");
+    if (n) n.focus();
+  };
+  const st = $("#ob-start");
+  if (st) st.onclick = () => { localStorage.setItem("bb.onboarded", "1"); render(); toast(`${nm(S.currentLeaderId)} 팀장부터 시작합니다.`); };
 }
 
 function skipDialog() {

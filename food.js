@@ -57,7 +57,8 @@ async function renderHomeExtras(el) {
   box.innerHTML = top.length ? top.map((r, i) => `<div class="rec-mini">
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${r.menu ? esc(r.menu) + " · " : ""}${walkTxt(r)}${r.lastVisit ? ` · 마지막 방문 ${fmtDate(r.lastVisit)}` : ""}</div></div>
       <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("")
-    : '<div class="empty">맛집 데이터가 없습니다. <a href="#/food">맛집</a> 화면에서 데이터를 가져와 주세요.</div>';
+    : "";
+  if (!top.length) { const c = box.closest(".card"); if (c) { c.parentElement.classList.remove("g2"); c.remove(); } }
   $$("[data-go]", box).forEach((b) => (b.onclick = () => goHere(F.byId[b.dataset.go])));
 }
 
