@@ -2,11 +2,11 @@
 "use strict";
 
 let F = null; // /api/food 결과
-const FUI = { tab: "rec", filter: "all", sort: "score", q: "", sel: null, dq: "", checked: new Set(), pinMode: null };
+const FUI = { tab: "rec", filter: "all", sort: "score", q: "", sel: null, dq: "", checked: new Set(), pinMode: null, gu: "", limit: 60, here: null };
 const SRC = {
   gov: '<span class="bdg gov">공무원</span>',
   yt: '<span class="bdg yt">유튜브</span>',
-  cert: (k) => `<span class="bdg cert">${esc(k)}</span>`,
+  cert: (k) => `<span class="bdg cert ${k === "모범음식점" ? "c-model" : k === "착한가격업소" ? "c-good" : "c-safe"}">${esc({ 모범음식점: "모범", 착한가격업소: "착한가격", 안심식당: "안심" }[k] || k)}</span>`,
 };
 const stars = (n) => (n == null ? '<span class="muted">-</span>' : `<span class="stars">${"★".repeat(Math.round(n))}<i>${"★".repeat(5 - Math.round(n))}</i></span>`);
 const fileB64 = (file) => new Promise((res, rej) => {
@@ -48,10 +48,10 @@ async function renderHomeExtras(el) {
   if (webOn()) { hs.innerHTML = searchChipsHtml(6); bindSearchChips(hs); }
   else { const c = hs.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
   const box = $("#home-rec");
-  const top = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ytVideos || r.ratingCount))
-    .sort((a, b) => b.score - a.score).slice(0, 3);
+  const pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ytVideos || r.ratingCount) && r.parts.recent === 0);
+  const top = pool.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 3);
   box.innerHTML = top.map((r, i) => `<div class="rec-mini">
-      <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${r.menu ? esc(r.menu) + " · " : ""}${walkTxt(r)}${r.lastVisit ? ` · 마지막 방문 ${fmtDate(r.lastVisit)}` : ""}</div></div>
+      <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${[r.gu, r.menu && esc(r.menu.slice(0, 20)), r.lastVisit ? `마지막 방문 ${fmtDate(r.lastVisit)}` : ""].filter(Boolean).join(" · ")}</div></div>
       <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("");
   if (!top.length) { const c = box.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
   const g = $("#home-grid"); if (g && !g.children.length) g.remove();
@@ -67,7 +67,7 @@ const ENGINES = {
 const reviewUrl = (q) => `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q)}`;
 const webOn = () => localStorage.getItem("bb.web") !== "0"; // 기본은 켜짐, 설정에서 끌 수 있음
 const engine = () => (ENGINES[localStorage.getItem("bb.engine")] ? localStorage.getItem("bb.engine") : "naver");
-const area = () => (F && F.area) || "";
+const area = () => (F && F.area) || "부산";
 function openSearch(q, eng) {
   window.open(ENGINES[eng || engine()][1](q), "_blank", "noopener");
 }
@@ -99,7 +99,7 @@ function searchSuggestions() {
 function searchChipsHtml(limit) {
   const sug = searchSuggestions().slice(0, limit);
   const ar = area();
-  return `<div class="ws-area">${ar ? `<b>${esc(ar)}</b> 근처` : '<span class="muted">사무실 근처 지역을 정하면 더 정확해요</span>'} <a href="#" class="link" data-area>${ar ? "변경" : "지역 정하기"}</a></div>
+  return `<div class="ws-area">${ar === "부산" ? '<b>부산</b> 전체에서 · <span class="muted">동네를 정하면 더 정확해요</span>' : `<b>${esc(ar)}</b> 근처`} <a href="#" class="link" data-area>${ar === "부산" ? "동네 정하기" : "변경"}</a></div>
     <div class="ws-chips">${sug.map((x) => `<button class="ws-chip" data-q="${esc(x.q)}" title="${esc(x.why)}"><span>${esc(x.q)}</span><i>${esc(x.why)}</i></button>`).join("")}</div>
     <div class="hint" style="margin-top:8px">누르면 ${ENGINES[engine()][0]}에서 "${esc(ar ? ar + " " : "")}메뉴 맛집"을 찾아요.</div>`;
 }
@@ -164,17 +164,33 @@ async function viewFood(el) {
   foodMapSettings($("#fb-map"));
 }
 
+const kmBetween = (a, b) => {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+// 오늘 날짜로 섞기: 점수가 같은 곳끼리는 매일 순서가 바뀌어 다양한 곳이 추천됩니다.
+const daySeed = (id) => { let h = 2166136261; for (const c of S.today + ":" + id) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+const distTxt = (r) => (r.km != null ? (r.km < 1 ? `${Math.round(r.km * 1000)}m` : `${r.km.toFixed(1)}km`) : "");
+
 function filtered() {
   const today = new Date(S.today + "T00:00:00");
   let list = F.items.filter((r) => !r.hidden);
   const f = FUI.filter;
-  if (f === "gov") list = list.filter((r) => r.govVisits);
-  if (f === "yt") list = list.filter((r) => r.ytVideos);
-  if (f === "cert") list = list.filter((r) => r.certs.length);
+  if (f === "model") list = list.filter((r) => r.certs.includes("모범음식점"));
+  if (f === "good") list = list.filter((r) => r.certs.includes("착한가격업소"));
+  if (f === "safe") list = list.filter((r) => r.certs.includes("안심식당"));
+  if (f === "mine") list = list.filter((r) => r.teamVisits || r.ratingCount || r.origin !== "공공데이터");
   if (f === "new") list = list.filter((r) => !r.teamVisits);
+  if (FUI.gu) list = list.filter((r) => r.gu === FUI.gu);
+  if (FUI.sort === "near" && FUI.here) {
+    list.forEach((r) => (r.km = r.lat != null ? kmBetween(FUI.here, r) : null));
+    list = list.filter((r) => r.km != null).sort((a, b) => a.km - b.km);
+    return list;
+  }
   if (FUI.q) { const q = FUI.q.toLowerCase(); list = list.filter((r) => (r.name + r.menu + r.address).toLowerCase().includes(q)); }
   if (FUI.sort === "walk") list.sort((a, b) => (a.walk ?? 1e9) - (b.walk ?? 1e9) || b.score - a.score);
-  else list.sort((a, b) => b.score - a.score || (a.walk ?? 1e9) - (b.walk ?? 1e9));
+  else list.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id));
   void today;
   return list;
 }
@@ -198,36 +214,55 @@ function detailSheet(id) {
   bindDetail(r);
 }
 
+function locate() {
+  if (!navigator.geolocation) { toast("이 기기는 위치를 확인할 수 없어요.", true); FUI.sort = "score"; return; }
+  navigator.geolocation.getCurrentPosition(
+    (p) => { FUI.here = { lat: p.coords.latitude, lng: p.coords.longitude }; if (page() === "food") render(); },
+    () => { toast("위치 권한이 없어 추천순으로 보여드려요.", true); FUI.sort = "score"; if (page() === "food") render(); },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+}
+
 function foodRec(el) {
   const list = filtered();
   const mobile = isMobile();
   if (FUI.sel == null || !F.byId[FUI.sel]) FUI.sel = list[0]?.id ?? null;
   const sel = F.byId[FUI.sel];
-  const FL = [["all", "전체"], ["gov", "공무원"], ["yt", "유튜브"], ["cert", "인증"], ["new", "안 가본 곳"]];
+  const FL = [["all", "전체"], ["mine", "우리 팀"], ["model", "모범"], ["good", "착한가격"], ["safe", "안심"], ["new", "안 가본 곳"]];
+  const guCount = {}; F.items.forEach((r) => { if (r.gu) guCount[r.gu] = (guCount[r.gu] || 0) + 1; });
   el.innerHTML = (webOn() ? webSearchCard() : `<div class="card bd mb web-off muted small">웹 맛집 검색이 꺼져 있어요. <a class="link" href="#/settings">설정</a>에서 켜면 네이버 지도·카카오맵으로 바로 찾을 수 있어요.</div>`) + `
   <h3 class="sec-title">내 맛집 목록</h3>
   <div class="toolbar">
     <div class="seg" id="ff">${FL.map(([k, t]) => `<button data-v="${k}" class="${FUI.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
-    <div class="seg" id="fs"><button data-v="score" class="${FUI.sort === "score" ? "on" : ""}">점수순</button><button data-v="walk" class="${FUI.sort === "walk" ? "on" : ""}">거리순</button></div>
-    <input type="text" id="fq" placeholder="내 목록에서 찾기" value="${esc(FUI.q)}" style="width:220px">
+    <select id="fgu"><option value="">부산 전체</option>${BB.GU_LIST.filter((g) => guCount[g]).map((g) => `<option value="${g}" ${FUI.gu === g ? "selected" : ""}>${g} (${guCount[g]})</option>`).join("")}</select>
+    <div class="seg" id="fs"><button data-v="score" class="${FUI.sort === "score" ? "on" : ""}">추천순</button><button data-v="near" class="${FUI.sort === "near" ? "on" : ""}">내 주변</button></div>
+    <input type="text" id="fq" placeholder="식당·메뉴·동네 검색" value="${esc(FUI.q)}" style="width:220px">
     <span class="sp"></span><span class="muted small">${list.length}곳</span>
   </div>
+  ${FUI.sort === "near" ? `<div class="hint near-hint">${FUI.here ? "현재 위치에서 가까운 순이에요. 위치 정보가 있는 모범음식점 위주로 나와요." : "위치를 확인하는 중이에요…"}</div>` : ""}
+
   ${F.items.length ? `<div class="grid food-grid">
-    <div class="card"><div class="rec-list">${list.slice(0, 150).map((r, i) => `
+    <div class="card"><div class="rec-list">${list.slice(0, FUI.limit).map((r, i) => `
       <div class="rec-item ${r.id === FUI.sel ? "on" : ""}" data-sel="${r.id}">
         <span class="rank">${i + 1}</span>
         <div class="nm"><div><b>${esc(r.name)}</b> ${badges(r)}</div>
-          <div class="muted small">${[r.menu && esc(r.menu), walkTxt(r), r.govVisits ? `공무원 ${r.govVisits}회` : "", r.teamVisits ? `우리 팀 ${r.teamVisits}회` : '<span class="newbie">안 가본 곳</span>'].filter(Boolean).join(" · ")}</div></div>
+          <div class="muted small">${[distTxt(r) && `<b class="dist">${distTxt(r)}</b>`, r.gu, r.menu && esc(r.menu.slice(0, 24)), r.teamVisits ? `우리 팀 ${r.teamVisits}회` : ""].filter(Boolean).join(" · ")}</div></div>
         <div class="right"><div class="score">${r.score}</div>${r.ratingCount ? `<div class="small">${stars(r.ratingAvg)}</div>` : ""}</div>
-      </div>`).join("") || '<div class="empty">조건에 맞는 식당이 없습니다.</div>'}</div></div>
+      </div>`).join("") || '<div class="empty">조건에 맞는 식당이 없습니다.</div>'}
+      ${list.length > FUI.limit ? `<button class="more-btn" id="more-list">${list.length - FUI.limit}곳 더 보기</button>` : ""}</div></div>
     <div class="food-side">
-      ${mapBox(list, { selId: FUI.sel }) || (FUI.sort === "walk" ? "" : `<div class="card bd muted small mb">지도 이미지를 올리면 핀으로 볼 수 있습니다. <a href="#/food" id="go-map">지도 설정 ›</a></div>`)}
+      ${mapBox(list, { selId: FUI.sel })}
       ${mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`}
     </div></div>`
     : `<div class="card empty" style="padding:36px">아직 등록한 맛집이 없어요.<br>위에서 검색해 보고 마음에 드는 곳을 등록하거나, 외식을 기록하면 자동으로 쌓여요.</div>`}`;
   if (webOn()) bindWebSearch(el);
-  $$("#ff button", el).forEach((b) => (b.onclick = () => { FUI.filter = b.dataset.v; FUI.sel = null; render(); }));
-  $$("#fs button", el).forEach((b) => (b.onclick = () => { FUI.sort = b.dataset.v; render(); }));
+  $$("#ff button", el).forEach((b) => (b.onclick = () => { FUI.filter = b.dataset.v; FUI.sel = null; FUI.limit = 60; render(); }));
+  $$("#fs button", el).forEach((b) => (b.onclick = () => {
+    FUI.sort = b.dataset.v; FUI.limit = 60;
+    if (FUI.sort === "near") locate();
+    render();
+  }));
+  $("#fgu", el).onchange = (e) => { FUI.gu = e.target.value; FUI.sel = null; FUI.limit = 60; render(); };
+  const mb = $("#more-list", el); if (mb) mb.onclick = () => { FUI.limit += 100; render(); };
   const fq = $("#fq", el);
   fq.oninput = () => { FUI.q = fq.value; clearTimeout(fq._t); fq._t = setTimeout(() => { render(); const n = $("#fq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $$("[data-sel]", el).forEach((d) => (d.onclick = () => { FUI.sel = Number(d.dataset.sel); if (mobile) return detailSheet(FUI.sel); render(); }));
@@ -251,12 +286,11 @@ function detailCard(r) {
       <div class="score big">${r.score}<small>점</small></div></div>
     <div class="bd detail">
       <div class="kv"><span>대표 메뉴</span><b>${esc(r.menu) || "-"}</b></div>
-      <div class="kv"><span>거리</span><b>${walkTxt(r)}</b></div>
+      ${r.walk ? `<div class="kv"><span>거리</span><b>${walkTxt(r)}</b></div>` : ""}
       ${r.address ? `<div class="kv"><span>주소</span><span>${esc(r.address)}</span></div>` : ""}
       ${r.memo ? `<div class="kv"><span>메모</span><span>${esc(r.memo)}</span></div>` : ""}
-      <div class="box gov-box"><div class="t">공무원 방문 통계</div>${r.govVisits
-        ? `<div class="kv"><span>방문</span><b>${r.govVisits}회</b></div><div class="kv"><span>1인 평균</span><b>${r.govPerPerson ? won(r.govPerPerson) + "원" : "-"}</b></div><div class="kv"><span>최근 방문</span><b>${r.govLast || "-"}</b></div>`
-        : '<span class="muted small">자료 없음</span>'}</div>
+      ${r.tel ? `<div class="kv"><span>전화</span><a class="link" href="tel:${esc(r.tel.replace(/[^\d]/g, ""))}">${esc(r.tel)}</a></div>` : ""}
+      ${r.govVisits ? `<div class="box gov-box"><div class="t">공무원 방문 통계</div><div class="kv"><span>방문</span><b>${r.govVisits}회</b></div><div class="kv"><span>1인 평균</span><b>${r.govPerPerson ? won(r.govPerPerson) + "원" : "-"}</b></div><div class="kv"><span>최근 방문</span><b>${r.govLast || "-"}</b></div></div>` : ""}
       ${r.ytVideos ? `<div class="box yt-box"><div class="t">유튜브</div><div class="kv"><span>영상</span><b>${r.ytVideos}개</b></div>${r.ytMemo ? `<div class="small">${esc(r.ytMemo)}</div>` : ""}</div>` : ""}
       <div class="box"><div class="t">우리 팀</div>
         <div class="kv"><span>방문</span><b>${r.teamVisits ? `${r.teamVisits}회 · 마지막 ${fmtDate(r.lastVisit)}` : "아직 안 가봤어요"}</b></div>

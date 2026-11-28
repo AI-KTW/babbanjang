@@ -654,3 +654,11 @@ a.stat:hover{background:#F7F8FA}
 .set-row>div{flex:1}
 .set-row .hint{margin-top:4px;line-height:1.55}
 .web-off{line-height:1.6}
+
+.bdg.c-model{background:#E0F2FE;color:#0369A1}
+.bdg.c-good{background:#DCFCE7;color:#15803D}
+.bdg.c-safe{background:#F3E8FF;color:#7E22CE}
+.more-btn{display:block;width:100%;padding:14px;border:0;border-top:1px solid var(--line2);background:#FAFAFB;color:var(--accent-d);font:inherit;font-weight:700;cursor:pointer}
+.near-hint{margin:-6px 2px 12px}
+.dist{color:var(--accent-d)}
+@media (max-width:820px){ #fgu{flex:1 1 auto} }

@@ -27,6 +27,8 @@
   };
   const FOOD_TABLES = ["restaurants", "aliases", "imports", "gov_stats", "certs", "youtube", "ratings", "cafeteria_menu"];
   const CERT_KINDS = ["모범음식점", "안심식당", "착한가격업소"];
+  const GU_LIST = ["중구", "서구", "동구", "영도구", "부산진구", "동래구", "남구", "북구", "해운대구", "사하구", "금정구", "강서구", "연제구", "수영구", "사상구", "기장군"];
+  const guOf = (a) => { const s = ` ${a || ""} `; return [...GU_LIST].sort((x, y) => y.length - x.length).find((g) => s.includes(` ${g} `)) || ""; };
   const GUEST_POLICIES = ["leader", "payer", "split"];
 
   function emptyDb() {
@@ -552,7 +554,7 @@
     db.settings = { ...clone(DEFAULT_SETTINGS), ...(data.settings || {}) };
     delete db.settings.auth;
     if (keepFood) { FOOD_TABLES.forEach((t) => (db[t] = keepFood.tables[t])); db.mapImage = keepFood.mapImage; Object.assign(db.settings, keepFood.st); }
-    else { FOOD_TABLES.forEach((t) => (db[t] = clone(data.food[t] || []))); db.mapImage = data.food.mapImage || null; }
+    else { FOOD_TABLES.forEach((t) => (db[t] = clone(data.food[t] || []))); db.mapImage = data.food.mapImage || null; delete db.presetVersion; }
     const mx = (arr, k = "id") => arr.reduce((a, r) => Math.max(a, r[k] || 0), 0);
     db.seq.members = mx(db.members); db.seq.meals = mx(db.meals); db.seq.txns = mx(db.txns);
     db.seq.restaurants = mx(db.restaurants); db.seq.imports = mx(db.imports);
@@ -620,6 +622,7 @@
     const items = [...this.db.restaurants].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((r) => {
       const g = gov.get(r.id), rt = ratings.get(r.id) || [], y = yt.get(r.id), v = visits.get(r.id);
       const it = { id: r.id, name: r.name, address: r.address, menu: r.menu, memo: r.memo, lat: r.lat, lng: r.lng, mx: r.mx, my: r.my,
+        tel: r.tel || "", cat: r.cat || "", gu: r.gu || guOf(r.address),
         walkMin: r.walk_min, hidden: !!r.hidden, origin: r.origin, version: r.version,
         aliases: this.db.aliases.filter((a) => a.restaurant_id === r.id).map((a) => a.norm).sort(),
         govVisits: g ? g.visits : 0, govAmount: g ? g.amount : 0, govPeople: g ? g.people : 0, govLast: g ? g.last : "",
@@ -687,7 +690,7 @@
   P.cleanupOrphans = function () {
     const db = this.db;
     const keep = new Set([...db.gov_stats, ...db.certs, ...db.youtube, ...db.ratings].map((x) => x.restaurant_id));
-    db.restaurants = db.restaurants.filter((r) => !(["공무원", ...CERT_KINDS].includes(r.origin) && !keep.has(r.id) && r.memo === "" && !has(r.walk_min) && !has(r.mx)));
+    db.restaurants = db.restaurants.filter((r) => !(["공무원", "공공데이터", ...CERT_KINDS].includes(r.origin) && !keep.has(r.id) && r.memo === "" && !has(r.walk_min) && !has(r.mx)));
     const ids = new Set(db.restaurants.map((r) => r.id));
     db.aliases = db.aliases.filter((a) => ids.has(a.restaurant_id));
   };
@@ -797,6 +800,43 @@
     this.db.settings.map = { ...this.db.settings.map, mime: null, aspect: null };
     this.log(actor, "지도 이미지", "삭제");
   };
+  /** 앱에 들어 있는 지역 맛집 목록(busan.json) 반영.
+   *  - 새 버전일 때만 반영하고, 이전 목록에서 온 인증 표시만 바꿉니다.
+   *  - 평점, 방문 기록, 직접 등록·수정한 내용은 그대로 둡니다.
+   *  - 체인점처럼 이름이 같은 곳은 구별로 따로 둡니다. */
+  P.applyPreset = function (preset) {
+    const db = this.db;
+    if (!preset || !Array.isArray(preset.items) || db.presetVersion === preset.version) return false;
+    db.certs = db.certs.filter((c) => c.import_id !== 0);
+    const counts = new Map();
+    preset.items.forEach((x) => { const k = normalize(x.name); counts.set(k, (counts.get(k) || 0) + 1); });
+    const aliasOf = (k) => db.aliases.find((a) => a.norm === k);
+    for (const x of preset.items) {
+      const plain = normalize(x.name); if (!plain) continue;
+      const keyGu = plain + "@" + x.gu;
+      let a = aliasOf(keyGu) || (counts.get(plain) === 1 ? aliasOf(plain) : null);
+      let r = a ? this.rest(a.restaurant_id) : null;
+      if (!r) {
+        const t = now();
+        r = { id: ++db.seq.restaurants, name: x.name, address: "", lat: null, lng: null, mx: null, my: null, walk_min: null,
+          menu: "", memo: "", hidden: 0, origin: "공공데이터", created_at: t, updated_at: t, version: 1 };
+        db.restaurants.push(r);
+      }
+      if (!aliasOf(keyGu)) db.aliases.push({ norm: keyGu, restaurant_id: r.id });
+      if (counts.get(plain) === 1 && !aliasOf(plain)) db.aliases.push({ norm: plain, restaurant_id: r.id });
+      if (r.origin === "공공데이터") { // 직접 고친 식당은 덮어쓰지 않음
+        r.address = r.address || x.addr; r.menu = r.menu || x.menu;
+        if (!has(r.lat) && has(x.lat)) { r.lat = x.lat; r.lng = x.lng; }
+      }
+      r.gu = x.gu; r.tel = r.tel || x.tel; r.cat = r.cat || x.cat;
+      for (const c of x.certs) db.certs.push({ import_id: 0, restaurant_id: r.id, kind: c });
+    }
+    this.cleanupOrphans();
+    db.presetVersion = preset.version;
+    this.log("앱", "맛집 목록 반영", `${preset.region} ${preset.items.length}곳 (${preset.version})`);
+    return true;
+  };
+
   P.menuImport = function (b, actor) {
     const [header, rows] = readCsv(b64ToBytes(b.data));
     const items = parseMenu(header, rows, b.weekStart || null);
@@ -914,7 +954,7 @@
     }
   };
 
-  const api = { Store, ApiError, emptyDb, normalize, readCsv, parseMenu, parseDate, settle, mealShares, nextAfter, currentLeader,
+  const api = { GU_LIST, Store, ApiError, emptyDb, normalize, readCsv, parseMenu, parseDate, settle, mealShares, nextAfter, currentLeader,
     upcoming, nextLeaderAfterNewMeal, stats, score, walkMinutes, pinPos, aggregateGov, collectCert, guessMapping, fundBalance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.BB = api;

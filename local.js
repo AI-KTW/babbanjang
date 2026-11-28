@@ -41,6 +41,11 @@
     let data = null;
     try { data = await readDb(); } catch (e) { console.error("IndexedDB를 열 수 없습니다.", e); }
     store = new BB.Store(data || BB.emptyDb());
+    // 앱에 들어 있는 부산 맛집 목록 반영 (새 버전일 때만)
+    try {
+      const res = await realFetch("busan.json", { cache: "no-cache" });
+      if (res.ok && store.applyPreset(await res.json())) await writeDb(store.db);
+    } catch (e) { /* 오프라인이면 다음에 */ }
     // 브라우저가 저장 공간이 부족할 때 임의로 지우지 않도록 요청
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   })();
