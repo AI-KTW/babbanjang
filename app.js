@@ -490,7 +490,13 @@ function viewFund(el) {
     <div class="card">
       <div class="hd"><h2>입금·환급 내역</h2><span class="sp"></span>
         <select id="fm"><option value="">전체 기간</option>${months.map((x) => `<option value="${x}" ${x === month ? "selected" : ""}>${fmtMonth(x)}</option>`).join("")}</select></div>
-      ${list.length ? `<table class="tbl"><thead><tr><th>날짜</th><th>팀장</th><th>구분</th><th class="num">금액</th><th>메모</th><th class="act"></th></tr></thead><tbody>
+      ${list.length ? `<div class="only-mob m-list">${list.map((t) => `<div class="m-row">
+          <div class="m-main"><b>${esc(nm(t.memberId))}</b> ${t.kind === "deposit" ? '<span class="bdg pers">입금</span>' : '<span class="bdg out">환급</span>'}
+            <div class="muted small">${fmtDate(t.date)} ${t.date.slice(0, 4)}${t.memo ? " · " + esc(t.memo) : ""}</div></div>
+          <b class="num ${t.kind === "refund" ? "minus" : ""}">${t.kind === "refund" ? "−" : ""}${won(t.amount)}</b>
+          <span class="m-act"><button class="icon-btn" data-tedit="${t.id}">${ICON.edit}</button><button class="icon-btn" data-tdel="${t.id}">${ICON.del}</button></span></div>`).join("")}
+          <div class="m-row total"><span>합계 (${list.length}건)</span><b>${won(list.reduce((a, t) => a + (t.kind === "deposit" ? t.amount : -t.amount), 0))}원</b></div></div>
+        <table class="tbl only-desk"><thead><tr><th>날짜</th><th>팀장</th><th>구분</th><th class="num">금액</th><th>메모</th><th class="act"></th></tr></thead><tbody>
         ${list.map((t) => `<tr><td>${fmtDate(t.date)} <span class="muted small">${t.date.slice(0, 4)}</span></td><td>${esc(nm(t.memberId))}</td>
           <td>${t.kind === "deposit" ? '<span class="bdg pers">입금</span>' : '<span class="bdg out">환급</span>'}</td>
           <td class="num ${t.kind === "refund" ? "minus" : ""}"><b>${t.kind === "refund" ? "−" : ""}${won(t.amount)}</b></td><td class="memo">${esc(t.memo)}</td>
@@ -599,7 +605,12 @@ async function viewSettle(el) {
   </div>
   <div class="card">
     <div class="hd screen-only"><h2>팀장별 정산 — ${period}</h2><span class="sp"></span><span class="muted small">잔액 + 남은 돈 / − 낼 돈 · 손님 몫: ${POLICY[S.settings.guestPolicy]}</span></div>
-    ${r.rows.length ? `<table class="tbl"><thead><tr><th>팀장</th>${month ? '<th class="num">전월 이월</th>' : ""}<th class="num">입금</th><th class="num">개인 결제</th><th class="num">참석 횟수</th><th class="num">내 몫</th><th class="num">잔액</th></tr></thead>
+    ${r.rows.length ? `<div class="only-mob screen-only settle-cards">${r.rows.map((x) => `<div class="s-card ${x.active ? "" : "inactive"}">
+        <div class="s-top"><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="muted small">(비활성)</span>'}<span class="s-bal ${sgnCls(x.balance)}">${signed(x.balance)}<small>원</small></span></div>
+        <div class="s-grid">${month ? `<span>이월<b class="${sgnCls(x.carry)}">${signed(x.carry)}</b></span>` : ""}<span>입금<b>${won(x.deposit)}</b></span><span>개인 결제<b>${won(x.personal)}</b></span>
+          <span>참석<b>${x.count}회</b></span><span>내 몫<b>${won(x.share)}</b></span></div></div>`).join("")}
+        <div class="s-card total"><span>잔액 합계</span><b>${signed(tot("balance"))}원</b></div></div>
+      <table class="tbl settle-table"><thead><tr><th>팀장</th>${month ? '<th class="num">전월 이월</th>' : ""}<th class="num">입금</th><th class="num">개인 결제</th><th class="num">참석 횟수</th><th class="num">내 몫</th><th class="num">잔액</th></tr></thead>
     <tbody>${r.rows.map((x) => `<tr class="${x.active ? "" : "inactive"}"><td><b>${esc(x.name)}</b>${x.active ? "" : ' <span class="muted small">(비활성)</span>'}</td>
       ${month ? `<td class="num ${sgnCls(x.carry)}">${signed(x.carry)}</td>` : ""}
       <td class="num">${won(x.deposit)}</td><td class="num">${won(x.personal)}</td><td class="num">${x.count}회</td><td class="num">${won(x.share)}</td>
@@ -660,7 +671,7 @@ async function viewSettings(el) {
   <div class="grid g2" style="align-items:start">
     <div class="card"><div class="hd"><h2>멤버 (순번 순서)</h2><span class="sp"></span><span class="muted small">활성 ${activeMembers().length}명</span></div><div class="bd">
       ${ms.map((m, i) => `<div class="member-row ${m.active ? "" : "off"}">
-        <span class="ord">${i + 1}</span><span class="nm">${esc(m.name)}${m.id === S.currentLeaderId ? '<span class="now-badge">오늘 반장</span>' : ""}</span>
+        <span class="ord">${i + 1}</span><span class="nm" data-ren="${m.id}" title="눌러서 이름 수정"><span class="nm-t">${esc(m.name)}</span>${m.id === S.currentLeaderId ? '<span class="now-badge">오늘 반장</span>' : ""}</span>
         <button class="icon-btn" data-up="${i}" ${i ? "" : "disabled"} title="위로">▲</button><button class="icon-btn" data-down="${i}" ${i < ms.length - 1 ? "" : "disabled"} title="아래로">▼</button>
         <button class="icon-btn" data-ren="${m.id}" title="이름 수정">${ICON.edit}</button>
         <label class="switch" title="${m.active ? "활성" : "비활성"}"><input type="checkbox" data-act="${m.id}" ${m.active ? "checked" : ""}><i></i></label>
