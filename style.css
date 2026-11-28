@@ -868,3 +868,11 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
   .food-tools .seg button{height:30px}
   .fill-wrap{gap:0 !important}
 }
+/* iOS 홈 화면 앱 높이 버그 보정: 짧게 잡힌 만큼(--gap) 메뉴바를 아래로 */
+@media (max-width:820px){
+  .tabbar{bottom:calc(-1 * var(--gap, 0px)) !important}
+  .app{bottom:calc(var(--tb) + var(--sb) - var(--gap, 0px)) !important}
+  /* 맛집 목록 칸: 항상 화면 폭에 꽉 차게 */
+  .fill-wrap{align-items:stretch !important}
+  .fill-wrap>.card{width:100%}
+}
