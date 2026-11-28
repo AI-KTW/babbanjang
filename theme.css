@@ -191,3 +191,13 @@ input:focus,select:focus,textarea:focus{background:#fff;border-color:rgba(238,12
 .hero2 .h-actions.after{grid-template-columns:1fr auto !important}
 .hero2 .h-actions.after #rec-caf{padding:0 14px;font-size:13.5px}
 @media (max-width:820px){ .home-extra>.backup-pill{flex:none} }
+
+/* 하단 빈 공간 없애기: 메뉴바 배경을 화면 끝까지, 바탕색도 메뉴바와 같게 */
+html{background:#F6F4F3}
+@media (max-width:820px){
+  .tabbar{padding-left:0 !important;padding-right:0 !important}
+  .tabbar::before{left:0 !important;right:0 !important;top:0 !important;bottom:-120px !important;border-radius:22px 22px 0 0 !important;
+    border-left:0 !important;border-right:0 !important;border-bottom:0 !important;background:rgba(250,248,247,.82) !important;
+    box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 -10px 30px -18px rgba(30,39,51,.35) !important}
+  .tabbar a.on::after{top:7px}
+}
