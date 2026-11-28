@@ -303,9 +303,9 @@ function detailCard(r) {
           <button class="btn sm" id="rt-save">평점 남기기</button>
         </div></div>
       <details class="small"><summary class="muted">점수 계산 내역</summary>
-        ${Object.entries(r.parts).map(([k, v]) => `<div class="kv"><span>${P[k]}</span><span class="${v < 0 ? "minus" : ""}">${v > 0 ? "+" : ""}${v}</span></div>`).join("")}</details>
+        ${Object.entries(r.parts).filter(([, v]) => v !== 0).map(([k, v]) => `<div class="kv"><span>${P[k]}</span><span class="${v < 0 ? "minus" : ""}">${v > 0 ? "+" : ""}${v}</span></div>`).join("")}</details>
       ${webOn() ? `<div class="ws-links">${Object.entries(ENGINES).map(([k, [t, url]]) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(url(placeQuery(r)))}">${t}</a>`).join("")}<a class="btn sm" target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}">블로그 리뷰</a></div>` : ""}
-      <div class="actions" style="margin-top:14px"><button class="btn pri" id="d-go">오늘 여기로 가기</button><button class="btn" id="d-edit">정보 수정</button><button class="btn" id="d-yt">유튜브 정보</button></div>
+      <div class="actions" style="margin-top:14px"><button class="btn pri" id="d-go">오늘 여기로 가기</button><button class="btn" id="d-edit">정보 수정</button></div>
     </div></div>`;
 }
 
@@ -326,7 +326,6 @@ function bindDetail(r) {
   };
   $("#d-go").onclick = () => goHere(r);
   $("#d-edit").onclick = () => restaurantForm(r);
-  $("#d-yt").onclick = () => youtubeForm(r);
 }
 
 // ───────────── 맛집 데이터 탭 ─────────────
@@ -463,6 +462,9 @@ function restaurantForm(r) {
         <span class="hint">비워 두면 좌표나 지도 핀으로 계산합니다${edit && r.walk && !d.walkMin ? ` (현재 계산값 ${r.walk}분)` : ""}.</span></div>
       <label>위도 / 경도</label><div style="display:flex;gap:8px"><input type="text" id="r-lat" value="${d.lat ?? ""}" placeholder="37.57" style="width:140px"><input type="text" id="r-lng" value="${d.lng ?? ""}" placeholder="126.98" style="width:140px"><span class="hint">선택</span></div>
       <label>메모</label><input type="text" id="r-memo" value="${esc(d.memo)}">
+      <label>유튜브 방송</label><div><div style="display:flex;gap:8px;align-items:center"><input type="number" id="r-ytv" min="0" value="${(r && r.ytVideos) || ""}" placeholder="0" style="width:90px">개 영상
+          <input type="text" id="r-ytm" value="${esc((r && r.ytMemo) || "")}" placeholder="채널·방송 이름" style="flex:1;min-width:0"></div>
+        <div class="hint">실제로 유튜브·방송에 나온 식당만 적어 주세요. 비워 두면 유튜브 표시가 없어요.</div></div>
       <label>숨김</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="r-hid" ${d.hidden ? "checked" : ""}>추천 목록에서 빼기 (폐업, 이전 등)</label>
     </div>
     ${F.map.hasImage ? `<div style="margin-top:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>지도 핀</b><span class="hint">지도를 눌러 위치를 찍으세요.</span><span class="sp" style="flex:1"></span><button class="btn sm" id="r-pin-clear">핀 지우기</button></div>
@@ -481,8 +483,11 @@ function restaurantForm(r) {
     const body = { name: $("#r-name", m).value, menu: $("#r-menu", m).value, address: $("#r-addr", m).value, memo: $("#r-memo", m).value,
       walkMin: $("#r-walk", m).value, lat: $("#r-lat", m).value, lng: $("#r-lng", m).value,
       mx: pin ? pin[0] : null, my: pin ? pin[1] : null, hidden: $("#r-hid", m).checked };
+    let id = edit ? r.id : null;
     if (edit) { body.version = r.version; await api("PUT", `food/restaurants/${r.id}`, body); }
-    else { const res = await api("POST", "food/restaurants", body); FUI.sel = res.id; }
+    else { const res = await api("POST", "food/restaurants", body); FUI.sel = id = res.id; }
+    const ytv = Number($("#r-ytv", m).value) || 0, ytm = $("#r-ytm", m).value.trim();
+    if (ytv !== ((r && r.ytVideos) || 0) || ytm !== ((r && r.ytMemo) || "")) await api("PUT", `food/youtube/${id}`, { videos: ytv || (ytm ? 1 : 0), memo: ytm });
     closeModal(); toast("저장했습니다.");
   };
 }
