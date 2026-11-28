@@ -713,6 +713,7 @@ async function viewSettings(el) {
       <div class="card mb"><div class="hd"><h2>앱</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
         <label class="set-row"><div><b>웹 맛집 검색</b><div class="hint">켜면 맛집 화면과 홈에서 네이버 지도·카카오맵·구글 지도로 바로 검색할 수 있어요. 검색할 때만 휴대폰 데이터를 써요(한 번에 수 MB). 끄면 인터넷을 전혀 쓰지 않아요.</div></div>
           <span class="switch"><input type="checkbox" id="web-on" ${localStorage.getItem("bb.web") !== "0" ? "checked" : ""}><i></i></span></label>
+        <div class="ver-row"><span>앱 버전 <b>${esc(window.APP_VERSION || "-")}</b><span class="hint"> · 앱을 열 때 자동으로 업데이트돼요</span></span><button class="btn sm" id="chk-upd">업데이트 확인</button></div>
         <button class="btn" id="install-help">휴대폰에 앱 설치</button>
       </div></div>
     </div>
@@ -769,6 +770,7 @@ async function viewSettings(el) {
     $("#ok", md).onclick = async () => { await api("POST", "reset", { confirm: "초기화" }); closeModal(); toast("초기화했습니다."); };
   };
   if (window.bindAccount) bindAccount(el);
+  $("#chk-upd").onclick = () => window.checkUpdate && window.checkUpdate(true);
   $("#web-on").onchange = (e) => { localStorage.setItem("bb.web", e.target.checked ? "1" : "0"); toast(e.target.checked ? "웹 맛집 검색을 켰어요." : "웹 맛집 검색을 껐어요. 이제 인터넷을 쓰지 않아요."); };
   const logs = await (await fetch("/api/logs")).json();
   if (!$("#log")) return;

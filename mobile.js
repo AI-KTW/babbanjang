@@ -71,27 +71,43 @@ function bindAccount(el) {
 }
 
 // ───────────── 서비스 워커 / 온라인 상태 ─────────────
-// 자동 업데이트: 앱을 열거나 다시 볼 때 새 버전을 확인하고, 받으면 바로 새로고침합니다.
-if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  const hadController = !!navigator.serviceWorker.controller;
-  let reloading = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || reloading) return; // 첫 설치 때는 새로고침하지 않음
-    reloading = true;
-    sessionStorage.setItem("bb.updated", "1");
-    location.reload();
-  });
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
-      const check = () => reg.update().catch(() => {});
-      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
-      setInterval(check, 30 * 60 * 1000);
-    }).catch(() => {});
-  });
-  if (sessionStorage.getItem("bb.updated")) {
-    sessionStorage.removeItem("bb.updated");
-    setTimeout(() => toast("새 버전으로 업데이트했어요."), 800);
-  }
+// ───────────── 자동 업데이트 ─────────────
+// 앱을 열 때, 다시 화면에 나올 때, 30분마다 version.json 을 서버에서 직접 확인합니다.
+// 새 버전이면 저장해 둔 앱 파일(캐시)을 비우고 새로고침합니다. 기록 데이터(IndexedDB)는 건드리지 않습니다.
+const swOK = "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost");
+let updating = false;
+async function forceUpdate(newV) {
+  if (updating || sessionStorage.getItem("bb.tried") === newV) return; // 같은 버전으로 반복 새로고침 방지
+  updating = true;
+  sessionStorage.setItem("bb.tried", newV);
+  sessionStorage.setItem("bb.updated", newV || "1");
+  try {
+    if (swOK) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) { /* 그래도 새로고침 */ }
+  const u = new URL(location.href);
+  u.searchParams.set("v", newV || Date.now());
+  location.replace(u.toString());
+}
+async function checkUpdate(manual) {
+  if (!navigator.onLine) { if (manual) toast("인터넷이 연결되면 확인할 수 있어요.", true); return; }
+  try {
+    const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+    const { version } = await res.json();
+    if (version && version !== window.APP_VERSION) return forceUpdate(version);
+    if (manual) toast(`최신 버전이에요 (${window.APP_VERSION}).`);
+  } catch (e) { if (manual) toast("확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.", true); }
+}
+window.checkUpdate = checkUpdate;
+if (swOK) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
+checkUpdate();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+window.addEventListener("pageshow", (e) => { if (e.persisted) checkUpdate(); });
+setInterval(checkUpdate, 30 * 60 * 1000);
+if (sessionStorage.getItem("bb.updated")) {
+  const v = sessionStorage.getItem("bb.updated");
+  sessionStorage.removeItem("bb.updated");
+  setTimeout(() => toast(`새 버전${v && v !== "1" ? " " + v : ""}으로 업데이트했어요.`), 800);
 }
 window.addEventListener("online", () => { if (S && S.offline) load(); });
 window.addEventListener("offline", () => $("#offline").classList.add("show"));

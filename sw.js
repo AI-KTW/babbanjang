@@ -1,7 +1,7 @@
 /* 밥반장 서비스 워커: 앱 파일을 기기에 저장해 인터넷 없이도 열리게 합니다. */
-const VERSION = "bb-local-v11";
+const VERSION = "bb-1.12";
 const SHELL = [
-  "./", "index.html", "style.css", "backend.js", "local.js", "app.js", "food.js", "mobile.js", "busan.json", "manifest.webmanifest",
+  "./", "index.html", "version.json", "style.css", "backend.js", "local.js", "app.js", "food.js", "mobile.js", "busan.json", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
   "fonts/noto-sans-kr-korean-400-normal.woff2", "fonts/noto-sans-kr-korean-500-normal.woff2",
   "fonts/noto-sans-kr-korean-700-normal.woff2", "fonts/noto-sans-kr-latin-400-normal.woff2",
