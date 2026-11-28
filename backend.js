@@ -19,7 +19,7 @@
   const pyRound = (x) => { const f = Math.floor(x); const diff = x - f; if (Math.abs(diff - 0.5) < 1e-9) return f % 2 === 0 ? f : f + 1; return Math.round(x); };
   const round1 = (x) => Math.round(x * 10) / 10;
 
-  const DEFAULT_WEIGHTS = { gov: 50, cert: 30, youtube: 20, rating: 20, recent: 30, recentDays: 14 };
+  const DEFAULT_WEIGHTS = { gov: 50, cert: 30, youtube: 0, rating: 20, recent: 30, recentDays: 14 };
   const DEFAULT_SETTINGS = {
     cafeteriaPrice: 7000, nextLeaderId: null, guestPolicy: "leader", bulkAmount: 100000,
     foodWeights: DEFAULT_WEIGHTS, office: { lat: null, lng: null, mx: null, my: null },

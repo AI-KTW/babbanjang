@@ -71,8 +71,27 @@ function bindAccount(el) {
 }
 
 // ───────────── 서비스 워커 / 온라인 상태 ─────────────
+// 자동 업데이트: 앱을 열거나 다시 볼 때 새 버전을 확인하고, 받으면 바로 새로고침합니다.
 if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return; // 첫 설치 때는 새로고침하지 않음
+    reloading = true;
+    sessionStorage.setItem("bb.updated", "1");
+    location.reload();
+  });
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+  });
+  if (sessionStorage.getItem("bb.updated")) {
+    sessionStorage.removeItem("bb.updated");
+    setTimeout(() => toast("새 버전으로 업데이트했어요."), 800);
+  }
 }
 window.addEventListener("online", () => { if (S && S.offline) load(); });
 window.addEventListener("offline", () => $("#offline").classList.add("show"));

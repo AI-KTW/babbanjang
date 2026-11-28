@@ -1,5 +1,5 @@
 /* 밥반장 서비스 워커: 앱 파일을 기기에 저장해 인터넷 없이도 열리게 합니다. */
-const VERSION = "bb-local-v10";
+const VERSION = "bb-local-v11";
 const SHELL = [
   "./", "index.html", "style.css", "backend.js", "local.js", "app.js", "food.js", "mobile.js", "busan.json", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (e) => {
   }
   // 앱 파일: 인터넷이 되면 최신 파일, 안 되면 저장된 파일
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: "no-cache" }).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true })

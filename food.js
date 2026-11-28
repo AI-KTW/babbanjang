@@ -5,7 +5,6 @@ let F = null; // /api/food 결과
 const FUI = { tab: "rec", filter: "all", sort: "score", q: "", sel: null, dq: "", checked: new Set(), pinMode: null, gu: "", limit: 60, here: null };
 const SRC = {
   gov: '<span class="bdg gov">공무원</span>',
-  yt: '<span class="bdg yt">유튜브</span>',
   cert: (k) => `<span class="bdg cert ${k === "모범음식점" ? "c-model" : k === "착한가격업소" ? "c-good" : "c-safe"}">${esc({ 모범음식점: "모범", 착한가격업소: "착한가격", 안심식당: "안심" }[k] || k)}</span>`,
 };
 const stars = (n) => (n == null ? '<span class="muted">-</span>' : `<span class="stars">${"★".repeat(Math.round(n))}<i>${"★".repeat(5 - Math.round(n))}</i></span>`);
@@ -22,7 +21,7 @@ async function loadFood() {
   F.byId = Object.fromEntries(F.items.map((r) => [r.id, r]));
   return F;
 }
-const badges = (r) => [r.govVisits ? SRC.gov : "", r.ytVideos ? SRC.yt : "", ...r.certs.map(SRC.cert)].join(" ");
+const badges = (r) => [r.govVisits ? SRC.gov : "", ...r.certs.map(SRC.cert)].join(" ");
 const walkTxt = (r) => (r.walk ? `도보 ${r.walk}분` : '<span class="muted">거리 미입력</span>');
 
 // ───────────── 홈: 구내식당 메뉴 + 추천 ─────────────
@@ -48,7 +47,7 @@ async function renderHomeExtras(el) {
   if (webOn()) { hs.innerHTML = searchChipsHtml(6); bindSearchChips(hs); }
   else { const c = hs.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
   const box = $("#home-rec");
-  const pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ytVideos || r.ratingCount) && r.parts.recent === 0);
+  const pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ratingCount) && r.parts.recent === 0);
   const top = pool.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 3);
   box.innerHTML = top.map((r, i) => `<div class="rec-mini">
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${[r.gu, r.menu && esc(r.menu.slice(0, 20)), r.lastVisit ? `마지막 방문 ${fmtDate(r.lastVisit)}` : ""].filter(Boolean).join(" · ")}</div></div>
@@ -280,7 +279,7 @@ const placeQuery = (r) => {
 function detailCard(r) {
   const me = S.members.find((m) => m.name === actor());
   const mine = me && r.ratings.find((x) => x.memberId === me.id);
-  const P = { gov: "공무원 맛집", cert: "공식 인증", youtube: "유튜브", rating: "팀 평점", recent: `최근 ${F.weights.recentDays}일 내 방문` };
+  const P = { gov: "공무원 맛집", cert: "공식 인증", rating: "팀 평점", recent: `최근 ${F.weights.recentDays}일 내 방문` };
   return `<div class="card">
     <div class="hd"><div><h2 style="font-size:18px">${esc(r.name)}</h2><div style="margin-top:6px">${badges(r) || '<span class="bdg gray">출처 없음</span>'}</div></div><span class="sp"></span>
       <div class="score big">${r.score}<small>점</small></div></div>
@@ -291,7 +290,13 @@ function detailCard(r) {
       ${r.memo ? `<div class="kv"><span>메모</span><span>${esc(r.memo)}</span></div>` : ""}
       ${r.tel ? `<div class="kv"><span>전화</span><a class="link" href="tel:${esc(r.tel.replace(/[^\d]/g, ""))}">${esc(r.tel)}</a></div>` : ""}
       ${r.govVisits ? `<div class="box gov-box"><div class="t">공무원 방문 통계</div><div class="kv"><span>방문</span><b>${r.govVisits}회</b></div><div class="kv"><span>1인 평균</span><b>${r.govPerPerson ? won(r.govPerPerson) + "원" : "-"}</b></div><div class="kv"><span>최근 방문</span><b>${r.govLast || "-"}</b></div></div>` : ""}
-      ${r.ytVideos ? `<div class="box yt-box"><div class="t">유튜브</div><div class="kv"><span>영상</span><b>${r.ytVideos}개</b></div>${r.ytMemo ? `<div class="small">${esc(r.ytMemo)}</div>` : ""}</div>` : ""}
+      ${webOn() ? `<div class="box web-box"><div class="t">후기 · 정보</div>
+        <div class="web-links">
+          <a target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}"><b>블로그 후기</b><span>네이버 블로그</span></a>
+          <a target="_blank" rel="noopener" href="${esc(ENGINES.naver[1](placeQuery(r)))}"><b>가게 정보</b><span>네이버 지도 · 메뉴 · 사진</span></a>
+          <a target="_blank" rel="noopener" href="${esc(ENGINES.kakao[1](placeQuery(r)))}"><b>카카오맵</b><span>리뷰 · 길찾기</span></a>
+          <a target="_blank" rel="noopener" href="${esc(ENGINES.google[1](placeQuery(r)))}"><b>구글 지도</b><span>리뷰 · 영업시간</span></a>
+        </div></div>` : ""}
       <div class="box"><div class="t">우리 팀</div>
         <div class="kv"><span>방문</span><b>${r.teamVisits ? `${r.teamVisits}회 · 마지막 ${fmtDate(r.lastVisit)}` : "아직 안 가봤어요"}</b></div>
         <div class="kv"><span>평점</span><b>${r.ratingCount ? `${stars(r.ratingAvg)} ${r.ratingAvg} (${r.ratingCount}명)` : "-"}</b></div>
@@ -304,7 +309,6 @@ function detailCard(r) {
         </div></div>
       <details class="small"><summary class="muted">점수 계산 내역</summary>
         ${Object.entries(r.parts).filter(([, v]) => v !== 0).map(([k, v]) => `<div class="kv"><span>${P[k]}</span><span class="${v < 0 ? "minus" : ""}">${v > 0 ? "+" : ""}${v}</span></div>`).join("")}</details>
-      ${webOn() ? `<div class="ws-links">${Object.entries(ENGINES).map(([k, [t, url]]) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(url(placeQuery(r)))}">${t}</a>`).join("")}<a class="btn sm" target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}">블로그 리뷰</a></div>` : ""}
       <div class="actions" style="margin-top:14px"><button class="btn pri" id="d-go">오늘 여기로 가기</button><button class="btn" id="d-edit">정보 수정</button></div>
     </div></div>`;
 }
@@ -335,10 +339,9 @@ function foodData(el) {
   FUI.checked = new Set([...FUI.checked].filter((id) => F.byId[id]));
   const KIND = { gov: "공무원 맛집", cert: "공식 인증" };
   el.innerHTML = `
-  <div class="grid g4 mb">
+  <div class="grid g3 mb">
     <button class="card import-btn" id="im-gov"><span class="bdg gov">공무원</span><b>업무추진비 CSV 가져오기</b><span class="muted small">공공기관 업무추진비 공개 자료</span></button>
     <button class="card import-btn" id="im-cert"><span class="bdg cert">인증</span><b>인증 업소 CSV 가져오기</b><span class="muted small">모범음식점 · 안심식당 · 착한가격업소</span></button>
-    <button class="card import-btn" id="im-yt"><span class="bdg yt">유튜브</span><b>유튜브 맛집 등록</b><span class="muted small">식당, 영상 수, 메모를 직접 입력</span></button>
     <button class="card import-btn" id="im-add"><span class="bdg gray">직접</span><b>식당 직접 등록</b><span class="muted small">이름, 메뉴, 거리 등</span></button>
   </div>
   ${F.imports.length ? `<div class="card mb"><div class="hd"><h2>가져온 파일</h2><span class="sp"></span><span class="muted small">파일을 지우면 그 파일에서 온 집계만 빠집니다.</span></div>
@@ -360,7 +363,6 @@ function foodData(el) {
   </div>`;
   $("#im-gov").onclick = () => importWizard("gov");
   $("#im-cert").onclick = () => importWizard("cert");
-  $("#im-yt").onclick = () => youtubeForm(null);
   $("#im-add").onclick = () => restaurantForm(null);
   $$("[data-imdel]", el).forEach((b) => (b.onclick = async () => {
     const x = F.imports.find((i) => i.id === Number(b.dataset.imdel));
@@ -379,7 +381,7 @@ function foodData(el) {
   $$("[data-redit]", el).forEach((b) => (b.onclick = () => restaurantForm(F.byId[b.dataset.redit])));
   $$("[data-rdel]", el).forEach((b) => (b.onclick = async () => {
     const r = F.byId[b.dataset.rdel];
-    if (!(await confirmBox(`<b>${esc(r.name)}</b>을(를) 삭제할까요?<br><span class="muted small">공무원 집계, 인증, 유튜브, 평점 정보가 함께 지워집니다. 식사 기록은 그대로 남습니다. 잠시 빼 두려면 '숨김'을 쓰세요.</span>`, "삭제"))) return;
+    if (!(await confirmBox(`<b>${esc(r.name)}</b>을(를) 삭제할까요?<br><span class="muted small">공무원 집계, 인증, 평점 정보가 함께 지워집니다. 식사 기록은 그대로 남습니다. 잠시 빼 두려면 '숨김'을 쓰세요.</span>`, "삭제"))) return;
     await api("DELETE", `food/restaurants/${r.id}`); toast("삭제했습니다.");
   }));
 }
@@ -462,9 +464,6 @@ function restaurantForm(r) {
         <span class="hint">비워 두면 좌표나 지도 핀으로 계산합니다${edit && r.walk && !d.walkMin ? ` (현재 계산값 ${r.walk}분)` : ""}.</span></div>
       <label>위도 / 경도</label><div style="display:flex;gap:8px"><input type="text" id="r-lat" value="${d.lat ?? ""}" placeholder="37.57" style="width:140px"><input type="text" id="r-lng" value="${d.lng ?? ""}" placeholder="126.98" style="width:140px"><span class="hint">선택</span></div>
       <label>메모</label><input type="text" id="r-memo" value="${esc(d.memo)}">
-      <label>유튜브 방송</label><div><div style="display:flex;gap:8px;align-items:center"><input type="number" id="r-ytv" min="0" value="${(r && r.ytVideos) || ""}" placeholder="0" style="width:90px">개 영상
-          <input type="text" id="r-ytm" value="${esc((r && r.ytMemo) || "")}" placeholder="채널·방송 이름" style="flex:1;min-width:0"></div>
-        <div class="hint">실제로 유튜브·방송에 나온 식당만 적어 주세요. 비워 두면 유튜브 표시가 없어요.</div></div>
       <label>숨김</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="r-hid" ${d.hidden ? "checked" : ""}>추천 목록에서 빼기 (폐업, 이전 등)</label>
     </div>
     ${F.map.hasImage ? `<div style="margin-top:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b>지도 핀</b><span class="hint">지도를 눌러 위치를 찍으세요.</span><span class="sp" style="flex:1"></span><button class="btn sm" id="r-pin-clear">핀 지우기</button></div>
@@ -486,32 +485,10 @@ function restaurantForm(r) {
     let id = edit ? r.id : null;
     if (edit) { body.version = r.version; await api("PUT", `food/restaurants/${r.id}`, body); }
     else { const res = await api("POST", "food/restaurants", body); FUI.sel = id = res.id; }
-    const ytv = Number($("#r-ytv", m).value) || 0, ytm = $("#r-ytm", m).value.trim();
-    if (ytv !== ((r && r.ytVideos) || 0) || ytm !== ((r && r.ytMemo) || "")) await api("PUT", `food/youtube/${id}`, { videos: ytv || (ytm ? 1 : 0), memo: ytm });
     closeModal(); toast("저장했습니다.");
   };
 }
 
-function youtubeForm(r) {
-  const m = modal({ title: "유튜브 맛집", size: "sm",
-    body: `<div class="form" style="grid-template-columns:70px 1fr">
-      <label>식당</label>${r ? `<b>${esc(r.name)}</b>` : `<div><input type="text" id="y-name" list="y-dl" placeholder="식당 이름 (없으면 새로 등록)" style="width:100%"><datalist id="y-dl">${F.items.map((x) => `<option value="${esc(x.name)}">`).join("")}</datalist></div>`}
-      <label>영상 수</label><input type="number" id="y-v" min="0" value="${r ? r.ytVideos || 1 : 1}" style="width:100px">
-      <label>메모</label><input type="text" id="y-m" value="${esc(r ? r.ytMemo : "")}" placeholder="채널명, 추천 메뉴 등"></div>
-      <p class="hint" style="margin-bottom:0">영상 수를 0으로 저장하면 유튜브 표시가 빠집니다.</p>`,
-    foot: `<button class="btn" data-close>취소</button><button class="btn pri" id="ok">저장</button>` });
-  $("#ok", m).onclick = async () => {
-    let id = r && r.id;
-    if (!id) {
-      const name = $("#y-name", m).value.trim();
-      if (!name) return toast("식당 이름을 입력해 주세요.", true);
-      const hit = F.items.find((x) => x.name === name);
-      id = hit ? hit.id : (await api("POST", "food/restaurants", { name })).id;
-    }
-    await api("PUT", `food/youtube/${id}`, { videos: Number($("#y-v", m).value), memo: $("#y-m", m).value });
-    closeModal(); toast("저장했습니다.");
-  };
-}
 
 // ───────────── 지도 · 점수 설정 탭 ─────────────
 function foodMapSettings(el) {
@@ -556,7 +533,6 @@ function foodMapSettings(el) {
         <div class="form" style="grid-template-columns:1fr 90px">
           <label><span class="bdg gov">공무원</span> 맛집 (방문 많을수록)</label><input type="number" id="w-gov" value="${w.gov}">
           <label><span class="bdg cert">인증</span> 1종 70%, 2종 이상 100%</label><input type="number" id="w-cert" value="${w.cert}">
-          <label><span class="bdg yt">유튜브</span> 영상 5개면 만점</label><input type="number" id="w-youtube" value="${w.youtube}">
           <label>팀 평점 (5점 +, 1점 −)</label><input type="number" id="w-rating" value="${w.rating}">
           <label>최근 방문 감점</label><input type="number" id="w-recent" value="${w.recent}">
           <label>최근 기준 (일)</label><input type="number" id="w-recentDays" value="${w.recentDays}">
@@ -603,8 +579,8 @@ function foodMapSettings(el) {
     toast("저장했습니다.");
   };
   $("#w-save").onclick = async () => {
-    const weights = Object.fromEntries(["gov", "cert", "youtube", "rating", "recent", "recentDays"].map((k) => [k, Number($("#w-" + k).value) || 0]));
+    const weights = Object.fromEntries(["gov", "cert", "rating", "recent", "recentDays"].map((k) => [k, Number($("#w-" + k).value) || 0]));
     await api("PUT", "food/settings", { weights }); toast("가중치를 저장했습니다.");
   };
-  $("#w-reset").onclick = async () => { await api("PUT", "food/settings", { weights: { gov: 50, cert: 30, youtube: 20, rating: 20, recent: 30, recentDays: 14 } }); toast("기본값으로 되돌렸습니다."); };
+  $("#w-reset").onclick = async () => { await api("PUT", "food/settings", { weights: { gov: 50, cert: 30, youtube: 0, rating: 20, recent: 30, recentDays: 14 } }); toast("기본값으로 되돌렸습니다."); };
 }
