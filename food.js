@@ -45,8 +45,8 @@ async function renderHomeExtras(el) {
   await loadFood();
   const hs = $("#home-search");
   if (!hs) return;
-  hs.innerHTML = searchChipsHtml(6);
-  bindSearchChips(hs);
+  if (webOn()) { hs.innerHTML = searchChipsHtml(6); bindSearchChips(hs); }
+  else { const c = hs.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
   const box = $("#home-rec");
   const top = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ytVideos || r.ratingCount))
     .sort((a, b) => b.score - a.score).slice(0, 3);
@@ -54,6 +54,7 @@ async function renderHomeExtras(el) {
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${r.menu ? esc(r.menu) + " · " : ""}${walkTxt(r)}${r.lastVisit ? ` · 마지막 방문 ${fmtDate(r.lastVisit)}` : ""}</div></div>
       <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("");
   if (!top.length) { const c = box.closest(".card"); c.parentElement.classList.remove("g2"); c.remove(); }
+  const g = $("#home-grid"); if (g && !g.children.length) g.remove();
   $$("[data-go]", box).forEach((b) => (b.onclick = () => goHere(F.byId[b.dataset.go])));
 }
 
@@ -64,6 +65,7 @@ const ENGINES = {
   google: ["구글 지도", (q) => `https://www.google.com/maps/search/${encodeURIComponent(q)}`],
 };
 const reviewUrl = (q) => `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(q)}`;
+const webOn = () => localStorage.getItem("bb.web") === "1"; // 기본은 꺼짐 (데이터 절약)
 const engine = () => (ENGINES[localStorage.getItem("bb.engine")] ? localStorage.getItem("bb.engine") : "naver");
 const area = () => (F && F.area) || "";
 function openSearch(q, eng) {
@@ -202,7 +204,7 @@ function foodRec(el) {
   if (FUI.sel == null || !F.byId[FUI.sel]) FUI.sel = list[0]?.id ?? null;
   const sel = F.byId[FUI.sel];
   const FL = [["all", "전체"], ["gov", "공무원"], ["yt", "유튜브"], ["cert", "인증"], ["new", "안 가본 곳"]];
-  el.innerHTML = webSearchCard() + `
+  el.innerHTML = (webOn() ? webSearchCard() : `<div class="card bd mb web-off muted small">웹 맛집 검색이 꺼져 있어요. <a class="link" href="#/settings">설정</a>에서 켜면 네이버 지도·카카오맵으로 바로 찾을 수 있어요.</div>`) + `
   <h3 class="sec-title">내 맛집 목록</h3>
   <div class="toolbar">
     <div class="seg" id="ff">${FL.map(([k, t]) => `<button data-v="${k}" class="${FUI.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
@@ -223,7 +225,7 @@ function foodRec(el) {
       ${mobile ? "" : `<div id="detail">${sel ? detailCard(sel) : ""}</div>`}
     </div></div>`
     : `<div class="card empty" style="padding:36px">아직 등록한 맛집이 없어요.<br>위에서 검색해 보고 마음에 드는 곳을 등록하거나, 외식을 기록하면 자동으로 쌓여요.</div>`}`;
-  bindWebSearch(el);
+  if (webOn()) bindWebSearch(el);
   $$("#ff button", el).forEach((b) => (b.onclick = () => { FUI.filter = b.dataset.v; FUI.sel = null; render(); }));
   $$("#fs button", el).forEach((b) => (b.onclick = () => { FUI.sort = b.dataset.v; render(); }));
   const fq = $("#fq", el);
@@ -268,7 +270,7 @@ function detailCard(r) {
         </div></div>
       <details class="small"><summary class="muted">점수 계산 내역</summary>
         ${Object.entries(r.parts).map(([k, v]) => `<div class="kv"><span>${P[k]}</span><span class="${v < 0 ? "minus" : ""}">${v > 0 ? "+" : ""}${v}</span></div>`).join("")}</details>
-      <div class="ws-links">${Object.entries(ENGINES).map(([k, [t, url]]) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(url(placeQuery(r)))}">${t}</a>`).join("")}<a class="btn sm" target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}">블로그 리뷰</a></div>
+      ${webOn() ? `<div class="ws-links">${Object.entries(ENGINES).map(([k, [t, url]]) => `<a class="btn sm" target="_blank" rel="noopener" href="${esc(url(placeQuery(r)))}">${t}</a>`).join("")}<a class="btn sm" target="_blank" rel="noopener" href="${esc(reviewUrl(placeQuery(r)))}">블로그 리뷰</a></div>` : ""}
       <div class="actions" style="margin-top:14px"><button class="btn pri" id="d-go">오늘 여기로 가기</button><button class="btn" id="d-edit">정보 수정</button><button class="btn" id="d-yt">유튜브 정보</button></div>
     </div></div>`;
 }

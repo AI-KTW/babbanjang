@@ -711,6 +711,8 @@ async function viewSettings(el) {
         <p class="hint" style="margin:6px 0 0;width:100%;line-height:1.6">데이터는 <b>이 기기에만</b> 저장됩니다. 휴대폰을 바꾸거나 앱·사이트 데이터를 지우면 사라지니 <b>백업 파일을 정기적으로 받아</b> 카톡이나 메일로 보관해 두세요. 새 기기에서는 "백업에서 복원"으로 옮깁니다.</p>
       </div></div>
       <div class="card mb"><div class="hd"><h2>앱</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
+        <label class="set-row"><div><b>웹 맛집 검색</b><div class="hint">켜면 맛집 화면과 홈에서 네이버 지도·카카오맵·구글 지도로 바로 검색할 수 있어요. 검색할 때만 휴대폰 데이터를 써요(한 번에 수 MB). 끄면 인터넷을 전혀 쓰지 않아요.</div></div>
+          <span class="switch"><input type="checkbox" id="web-on" ${localStorage.getItem("bb.web") === "1" ? "checked" : ""}><i></i></span></label>
         <button class="btn" id="install-help">휴대폰에 앱 설치</button>
       </div></div>
     </div>
@@ -767,6 +769,7 @@ async function viewSettings(el) {
     $("#ok", md).onclick = async () => { await api("POST", "reset", { confirm: "초기화" }); closeModal(); toast("초기화했습니다."); };
   };
   if (window.bindAccount) bindAccount(el);
+  $("#web-on").onchange = (e) => { localStorage.setItem("bb.web", e.target.checked ? "1" : "0"); toast(e.target.checked ? "웹 맛집 검색을 켰어요." : "웹 맛집 검색을 껐어요. 이제 인터넷을 쓰지 않아요."); };
   const logs = await (await fetch("/api/logs")).json();
   if (!$("#log")) return;
   $("#log").innerHTML = logs.map((l) => `<div><span class="muted">${esc(l.ts.replace("T", " "))}</span><b>${esc(l.action)}</b><span>${esc(l.detail)}</span></div>`).join("") || '<span class="muted">이력이 없습니다.</span>';

@@ -649,3 +649,8 @@ a.stat:hover{background:#F7F8FA}
   .ws-eng button{flex:1}
   .ws-links .btn{flex:1 1 calc(50% - 6px)}
 }
+
+.set-row{display:flex;align-items:center;gap:14px;width:100%;padding:4px 0 12px;border-bottom:1px solid var(--line2);margin-bottom:4px;cursor:pointer}
+.set-row>div{flex:1}
+.set-row .hint{margin-top:4px;line-height:1.55}
+.web-off{line-height:1.6}
