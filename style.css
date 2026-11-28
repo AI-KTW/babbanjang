@@ -826,3 +826,14 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
   .set-grid .set-sec.on{flex:0 0 auto !important;min-height:auto !important;overflow:visible}
   .set-grid .set-sec.fill.on{flex:1 0 auto !important}
 }
+
+/* ═════ 하단 메뉴 고정 방식 복원 (1.12와 같은 기준) ═════
+   iOS 홈 화면 앱은 상자 높이(100dvh·100%)를 상태 표시줄만큼 짧게 계산하는 경우가 있어,
+   메뉴바와 내용 영역 모두 '화면 바닥(bottom:0)'을 기준으로 고정합니다. */
+@media (max-width:820px){
+  :root{--tb:58px}
+  html,body{height:auto !important;overflow:visible !important}
+  .app{position:fixed !important;top:0;left:0;right:0;bottom:calc(var(--tb) + env(safe-area-inset-bottom)) !important;height:auto !important;min-height:0 !important;overflow:hidden}
+  .tabbar{position:fixed !important;left:0;right:0;bottom:0;z-index:40;height:calc(var(--tb) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom) !important;box-sizing:border-box;align-items:stretch}
+  .tabbar a{justify-content:center;padding:6px 0 4px !important}
+}
