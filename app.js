@@ -701,7 +701,7 @@ async function viewSettings(el) {
       <div class="card mb set-sec ${SEC === "data" ? "on" : ""}"><div class="hd"><h2>앱</h2></div><div class="bd" style="display:flex;gap:8px;flex-wrap:wrap">
         <label class="set-row"><div><b>웹 맛집 검색</b><div class="hint">켜면 맛집 화면과 홈에서 네이버 지도·카카오맵·구글 지도로 바로 검색할 수 있어요. 검색할 때만 휴대폰 데이터를 써요(한 번에 수 MB). 끄면 인터넷을 전혀 쓰지 않아요.</div></div>
           <span class="switch"><input type="checkbox" id="web-on" ${localStorage.getItem("bb.web") !== "0" ? "checked" : ""}><i></i></span></label>
-        <div class="ver-row"><span>앱 버전 <b>${esc(window.APP_VERSION || "-")}</b><span class="hint"> · 앱을 열 때 자동으로 업데이트돼요</span></span><button class="btn sm" id="chk-upd">업데이트 확인</button></div>
+        <div class="ver-row"><span>앱 버전 <b>${esc(window.APP_VERSION || "-")}</b><span class="hint"> · 앱을 열 때 자동으로 업데이트돼요<br>화면 ${innerWidth}×${innerHeight} · 기기 ${screen.width}×${screen.height}${navigator.standalone ? " · 홈 화면 앱" : ""}</span></span><button class="btn sm" id="chk-upd">업데이트 확인</button></div>
         <button class="btn" id="install-help">휴대폰에 앱 설치</button>
       </div></div>
     </div>

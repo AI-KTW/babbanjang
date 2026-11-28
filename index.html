@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <title>밥반장</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1E2733">
+<meta name="theme-color" content="#F2F3F6">
 <meta name="description" content="팀 점심 밥반장 순번, 식사 기록, 정산, 맛집 추천">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="밥반장">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=1.16">
+<link rel="stylesheet" href="style.css?v=1.17">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -48,30 +48,11 @@
   <nav class="tabbar" id="tabbar"></nav>
 </div>
 <div class="toasts" id="toasts"></div>
-<script>window.APP_VERSION = "1.16";</script>
-<script>
-// iOS 홈 화면 앱: 일부 iOS는 화면 높이를 상태 표시줄만큼 짧게 알려 줘서 하단 메뉴가 잘립니다.
-// 홈 화면 앱으로 실행 중이면 실제 화면 높이로 맞춥니다.
-(function () {
-  var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
-  function fit() {
-    var h = window.innerHeight;
-    if (standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {
-      var portrait = window.innerHeight >= window.innerWidth;
-      var full = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
-      if (full > h) h = full;
-    }
-    document.documentElement.style.setProperty("--app-h", h + "px");
-  }
-  fit();
-  window.addEventListener("resize", fit);
-  window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
-})();
-</script>
-<script src="backend.js?v=1.16"></script>
-<script src="local.js?v=1.16"></script>
-<script src="app.js?v=1.16"></script>
-<script src="food.js?v=1.16"></script>
-<script src="mobile.js?v=1.16"></script>
+<script>window.APP_VERSION = "1.17";</script>
+<script src="backend.js?v=1.17"></script>
+<script src="local.js?v=1.17"></script>
+<script src="app.js?v=1.17"></script>
+<script src="food.js?v=1.17"></script>
+<script src="mobile.js?v=1.17"></script>
 </body>
 </html>

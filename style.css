@@ -826,7 +826,3 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
   .set-grid .set-sec.on{flex:0 0 auto !important;min-height:auto !important;overflow:visible}
   .set-grid .set-sec.fill.on{flex:1 0 auto !important}
 }
-/* iOS 홈 화면 앱 높이 보정 (index.html 스크립트가 --app-h 설정) */
-@media (max-width:820px){
-  .app{bottom:auto !important;height:var(--app-h,100%) !important}
-}
