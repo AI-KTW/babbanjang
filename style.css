@@ -837,3 +837,9 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
   .tabbar{position:fixed !important;left:0;right:0;bottom:0;z-index:40;height:calc(var(--tb) + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom) !important;box-sizing:border-box;align-items:stretch}
   .tabbar a{justify-content:center;padding:6px 0 4px !important}
 }
+/* 메뉴바를 조금 더 아래로: 홈 바 여백을 14px 줄임 */
+@media (max-width:820px){
+  :root{--sb:max(calc(env(safe-area-inset-bottom) - 14px), 4px)}
+  .app{bottom:calc(var(--tb) + var(--sb)) !important}
+  .tabbar{height:calc(var(--tb) + var(--sb)) !important;padding-bottom:var(--sb) !important}
+}
