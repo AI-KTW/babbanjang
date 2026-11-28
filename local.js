@@ -24,7 +24,9 @@
     });
   }
   let saving = Promise.resolve();
+  let readFailed = false; // 읽기에 실패했으면 저장하지 않음 (빈 데이터로 덮어쓰기 방지)
   function writeDb(data) {
+    if (readFailed) return Promise.resolve();
     saving = saving.then(() => idb().then((d) => new Promise((res, rej) => {
       const tx = d.transaction(STORE, "readwrite");
       tx.objectStore(STORE).put(data, KEY);
@@ -39,8 +41,21 @@
 
   const ready = (async () => {
     let data = null;
-    try { data = await readDb(); } catch (e) { console.error("IndexedDB를 열 수 없습니다.", e); }
+    for (let t = 0; t < 3; t++) {
+      try { data = await readDb(); readFailed = false; break; }
+      catch (e) { readFailed = true; console.error("저장소 읽기 실패", e); await new Promise((r) => setTimeout(r, 400 * (t + 1))); }
+    }
     store = new BB.Store(data || BB.emptyDb());
+    if (readFailed) {
+      // 기존 데이터를 지키기 위해 이번 실행에서는 저장하지 않고 다시 열기를 안내
+      setTimeout(() => {
+        const v = document.getElementById("view");
+        if (v) v.innerHTML = `<div class="card bd" style="padding:28px;line-height:1.7"><h2 style="margin-top:0">저장된 기록을 불러오지 못했어요</h2>
+          <p class="muted">기록은 안전하게 그대로 있어요. 앱을 다시 열어 주세요. 계속되면 휴대폰을 재시작해 보세요.</p>
+          <button class="btn pri" onclick="location.reload()">다시 열기</button></div>`;
+      }, 300);
+      return;
+    }
     // 앱에 들어 있는 부산 맛집 목록 반영 (새 버전일 때만)
     try {
       const res = await realFetch("busan.json", { cache: "no-cache" });
@@ -59,6 +74,7 @@
     let body = {};
     if (opt && opt.body) { try { body = JSON.parse(opt.body); } catch (e) { body = {}; } }
     const actor = decodeURIComponent((opt && opt.headers && opt.headers["X-Actor"]) || "");
+    if (readFailed) return { status: 503, body: { error: "저장된 기록을 불러오지 못했어요. 앱을 다시 열어 주세요." } };
     const r = store.call(method, path, q, body, actor);
     if (r.status === 200 && (method !== "GET" || path === "food")) await writeDb(store.db);
     return r;

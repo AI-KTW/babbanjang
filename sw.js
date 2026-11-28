@@ -1,5 +1,5 @@
 /* 밥반장 서비스 워커: 앱 파일을 기기에 저장해 인터넷 없이도 열리게 합니다. */
-const VERSION = "bb-1.14";
+const VERSION = "bb-1.15";
 const SHELL = [
   "./", "index.html", "version.json", "style.css", "backend.js", "local.js", "app.js", "food.js", "mobile.js", "busan.json", "manifest.webmanifest",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
@@ -24,12 +24,18 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
     return;
   }
-  // 앱 파일: 인터넷이 되면 최신 파일, 안 되면 저장된 파일
-  e.respondWith(
-    fetch(e.request, { cache: "no-cache" }).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true })
-      .then((r) => r || caches.match(new URL("index.html", self.registration.scope).href)))
-  );
+  // 앱 파일: 인터넷이 되면 최신 파일, 3초 안에 안 오거나 끊기면 저장된 파일
+  const cached = () => caches.match(e.request, { ignoreSearch: true })
+    .then((r) => r || caches.match(new URL("index.html", self.registration.scope).href));
+  const net = fetch(e.request, { cache: "no-cache" }).then((res) => {
+    if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+    return res;
+  });
+  e.respondWith(new Promise((resolve) => {
+    let done = false;
+    const finish = (r) => { if (!done && r) { done = true; resolve(r); } };
+    const timer = setTimeout(() => (e.request.mode === "navigate" ? cached() : caches.match(e.request, { ignoreSearch: true })).then(finish), 3000);
+    net.then((r) => { clearTimeout(timer); finish(r); })
+      .catch(() => { clearTimeout(timer); cached().then((r) => finish(r || Response.error())); });
+  }));
 });

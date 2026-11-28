@@ -80,21 +80,30 @@ async function forceUpdate(newV) {
   if (updating || sessionStorage.getItem("bb.tried") === newV) return; // 같은 버전으로 반복 새로고침 방지
   updating = true;
   sessionStorage.setItem("bb.tried", newV);
-  sessionStorage.setItem("bb.updated", newV || "1");
   try {
-    if (swOK) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
-  } catch (e) { /* 그래도 새로고침 */ }
+    // 새 화면 파일을 실제로 받을 수 있을 때만 새로고침 (도중에 끊겨도 기존 앱은 그대로 열림)
+    const r = await fetch("index.html?v=" + encodeURIComponent(newV), { cache: "no-store" });
+    if (!r.ok) throw new Error("index");
+    if (swOK) { const reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update().catch(() => {}); }
+  } catch (e) { updating = false; sessionStorage.removeItem("bb.tried"); return; }
+  sessionStorage.setItem("bb.updated", newV || "1");
   const u = new URL(location.href);
   u.searchParams.set("v", newV || Date.now());
+  u.searchParams.delete("action");
   location.replace(u.toString());
 }
+// 입력 창이 열려 있으면 업데이트를 미뤘다가, 창을 닫은 뒤에 적용
+let pendingV = null;
+setInterval(() => { if (pendingV && !document.querySelector(".modal-bg") && !document.hidden) { const v = pendingV; pendingV = null; forceUpdate(v); } }, 1500);
 async function checkUpdate(manual) {
   if (!navigator.onLine) { if (manual) toast("인터넷이 연결되면 확인할 수 있어요.", true); return; }
   try {
     const res = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
     const { version } = await res.json();
-    if (version && version !== window.APP_VERSION) return forceUpdate(version);
+    if (version && version !== window.APP_VERSION) {
+      if (document.querySelector(".modal-bg")) { pendingV = version; return; }
+      return forceUpdate(version);
+    }
     if (manual) toast(`최신 버전이에요 (${window.APP_VERSION}).`);
   } catch (e) { if (manual) toast("확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.", true); }
 }

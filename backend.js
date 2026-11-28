@@ -134,6 +134,7 @@
       out.push({ memberId: m.id, name: m.name, active: m.active, carry, deposit: r.deposit, personal: r.personal,
         count: r.count, share: r.share, balance: carry + r.balance });
     }
+    for (const id of prev.keys()) if (!rows.has(id)) rows.set(id, { deposit: 0, personal: 0, count: 0, share: 0, balance: 0 });
     for (const [id, r] of rows) {
       if (ids.has(id) || id === null || id === undefined) continue;
       const carry = prev.has(id) ? prev.get(id).balance : 0;
