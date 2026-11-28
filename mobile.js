@@ -92,3 +92,6 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 window.addEventListener("online", () => { if (S && S.offline) load(); });
 window.addEventListener("offline", () => $("#offline").classList.add("show"));
+
+// 화면이 이 파일보다 먼저 그려졌을 때(느린 인터넷) 탭 메뉴를 바로 그립니다.
+if (typeof S !== "undefined" && S) renderTabbar(page());
