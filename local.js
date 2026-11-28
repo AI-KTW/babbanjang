@@ -1,0 +1,95 @@
+/* 밥반장 로컬 모드: 서버 없이 이 기기 안에서만 동작합니다.
+   - 데이터는 브라우저 저장소(IndexedDB)에 저장합니다.
+   - 화면 코드가 부르는 /api/... 요청을 가로채서 backend.js로 처리합니다. */
+"use strict";
+(function () {
+  const DB_NAME = "babbanjang", STORE = "kv", KEY = "db";
+  const realFetch = window.fetch.bind(window);
+  let store = null;
+
+  function idb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(DB_NAME, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  }
+  async function readDb() {
+    const d = await idb();
+    return new Promise((res, rej) => {
+      const t = d.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
+      t.onsuccess = () => res(t.result || null);
+      t.onerror = () => rej(t.error);
+    });
+  }
+  let saving = Promise.resolve();
+  function writeDb(data) {
+    saving = saving.then(() => idb().then((d) => new Promise((res, rej) => {
+      const tx = d.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(data, KEY);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    }))).catch((e) => {
+      console.error(e);
+      if (window.toast) toast("저장하지 못했습니다. 저장 공간을 확인하고 백업 파일을 받아 두세요.", true);
+    });
+    return saving;
+  }
+
+  const ready = (async () => {
+    let data = null;
+    try { data = await readDb(); } catch (e) { console.error("IndexedDB를 열 수 없습니다.", e); }
+    store = new BB.Store(data || BB.emptyDb());
+    // 브라우저가 저장 공간이 부족할 때 임의로 지우지 않도록 요청
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  })();
+
+  async function local(url, opt) {
+    await ready;
+    const u = new URL(url, location.href);
+    const path = u.pathname.replace(/^\/?api\//, "");
+    const q = Object.fromEntries(u.searchParams.entries());
+    const method = (opt && opt.method) || "GET";
+    let body = {};
+    if (opt && opt.body) { try { body = JSON.parse(opt.body); } catch (e) { body = {}; } }
+    const actor = decodeURIComponent((opt && opt.headers && opt.headers["X-Actor"]) || "");
+    const r = store.call(method, path, q, body, actor);
+    if (r.status === 200 && (method !== "GET" || path === "food")) await writeDb(store.db);
+    return r;
+  }
+
+  // /api/ 요청 가로채기
+  window.fetch = async function (input, opt) {
+    const url = typeof input === "string" ? input : input.url;
+    const u = new URL(url, location.href);
+    if (u.origin !== location.origin || !u.pathname.startsWith("/api/")) return realFetch(input, opt);
+    const r = await local(url, opt);
+    const isText = typeof r.body === "string";
+    return new Response(isText ? r.body : JSON.stringify(r.body), {
+      status: r.status, headers: { "Content-Type": r.ctype || "application/json; charset=utf-8" } });
+  };
+
+  // 다운로드 링크(<a href="/api/...">): 파일로 저장
+  document.addEventListener("click", async (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="/api/"]');
+    if (!a) return;
+    e.preventDefault();
+    const r = await local(a.getAttribute("href"), { method: "GET" });
+    if (r.status !== 200) return window.toast && toast((r.body && r.body.error) || "내보내지 못했습니다.", true);
+    const blob = new Blob([r.body], { type: r.ctype || "application/octet-stream" });
+    const file = new File([blob], r.filename || "download", { type: blob.type });
+    // 휴대폰: 공유 시트(카톡, 메일, 파일 저장)로 바로 보낼 수 있으면 그것을 씁니다.
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && window.matchMedia("(max-width:820px)").matches) {
+      try { await navigator.share({ files: [file], title: r.filename }); return; } catch (err) { if (err.name === "AbortError") return; }
+    }
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href; link.download = r.filename || "download";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+    if (/backup/.test(r.filename || "")) localStorage.setItem("bb.lastBackup", new Date().toISOString());
+  });
+
+  window.BB_LOCAL = { ready, get store() { return store; } };
+})();

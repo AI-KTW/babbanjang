@@ -1,0 +1,21 @@
+{
+  "name": "밥반장",
+  "short_name": "밥반장",
+  "description": "팀 점심 밥반장 순번, 식사 기록, 정산, 맛집 추천",
+  "lang": "ko",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F3F4F6",
+  "theme_color": "#1E2733",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "식사 기록하기", "url": "./?action=record#/today" },
+    { "name": "맛집 추천", "url": "./#/food" }
+  ]
+}
