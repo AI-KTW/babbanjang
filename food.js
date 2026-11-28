@@ -39,16 +39,15 @@ function backupNotice() {
 async function renderHomeExtras(el) {
   const menu = S.todayMenu || [];
   el.innerHTML = backupNotice() + `<div class="grid g2 mb">
-    <div class="card"><div class="hd"><h2>오늘의 구내식당</h2><span class="sp"></span>
-      <button class="btn sm ghost" id="m-week">이번 주 식단</button><button class="btn sm ghost" id="m-up">식단표 올리기</button></div>
+    <div class="card"><div class="hd"><h2>오늘의 구내식당</h2><span class="sp"></span><a class="link" href="#" id="m-week">이번 주 ›</a></div>
       <div class="bd">${menu.length ? menu.map((m) => `<div class="menu-row"><span class="bdg caf">${esc(m.course)}</span><span>${esc(m.items)}</span></div>`).join("")
         : '<div class="muted" style="padding:6px 0">오늘 식단이 없습니다. 주간 식단표(CSV)를 올려 주세요.</div>'}
-        <div style="margin-top:12px"><button class="btn" id="m-rec" ${S.currentLeaderId ? "" : "disabled"}>구내식당으로 기록</button></div></div></div>
+        <div class="menu-actions"><button class="btn" id="m-rec" ${S.currentLeaderId ? "" : "disabled"}>구내식당으로 기록</button><button class="btn ghost" id="m-up">식단표 올리기</button></div></div></div>
     <div class="card"><div class="hd"><h2>오늘의 추천 맛집</h2><span class="sp"></span><a class="btn sm ghost" href="#/food">전체 보기 ›</a></div>
       <div id="home-rec"><div class="empty">불러오는 중…</div></div></div>
   </div>`;
   $("#m-up").onclick = menuUploadDialog;
-  $("#m-week").onclick = menuWeekDialog;
+  $("#m-week").onclick = (e) => { e.preventDefault(); menuWeekDialog(); };
   $("#m-rec").onclick = () => mealForm(null, { type: "cafeteria", place: "" });
   await loadFood();
   const box = $("#home-rec");
@@ -115,11 +114,15 @@ async function viewFood(el) {
   if (!F || !el.querySelector(".food-tabs")) el.innerHTML = '<div class="empty">불러오는 중…</div>';
   await loadFood();
   if (page() !== "food") return;
-  el.innerHTML = `<div class="toolbar food-tabs"><div class="seg" id="ftab">
-      <button data-v="rec">추천</button><button data-v="data">맛집 데이터</button><button data-v="map">지도 · 점수 설정</button></div></div>
+  el.innerHTML = `<div class="subtabs food-tabs" id="ftab-wrap"><div class="seg" id="ftab">
+      <button data-v="rec">추천</button><button data-v="manage">관리</button></div></div>
     <div id="fbody"></div>`;
   $$("#ftab button", el).forEach((b) => { b.classList.toggle("on", b.dataset.v === FUI.tab); b.onclick = () => { FUI.tab = b.dataset.v; render(); }; });
-  ({ rec: foodRec, data: foodData, map: foodMapSettings })[FUI.tab]($("#fbody", el));
+  if (FUI.tab !== "manage") FUI.tab = "rec";
+  if (FUI.tab === "rec") return foodRec($("#fbody", el));
+  $("#fbody", el).innerHTML = '<div id="fb-data"></div><h3 class="sec-title">지도 · 추천 점수</h3><div id="fb-map"></div>';
+  foodData($("#fb-data"));
+  foodMapSettings($("#fb-map"));
 }
 
 function filtered() {
@@ -188,8 +191,8 @@ function foodRec(el) {
   fq.oninput = () => { FUI.q = fq.value; clearTimeout(fq._t); fq._t = setTimeout(() => { render(); const n = $("#fq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); };
   $$("[data-sel]", el).forEach((d) => (d.onclick = () => { FUI.sel = Number(d.dataset.sel); if (mobile) return detailSheet(FUI.sel); render(); }));
   $$("[data-pin]", el).forEach((d) => (d.onclick = () => { FUI.sel = Number(d.dataset.pin); if (mobile) return detailSheet(FUI.sel); render(); const it = $(`[data-sel="${FUI.sel}"]`); it && it.scrollIntoView({ block: "nearest" }); }));
-  const gd = $("#go-data", el); if (gd) gd.onclick = () => { FUI.tab = "data"; render(); };
-  const gm = $("#go-map", el); if (gm) gm.onclick = (e) => { e.preventDefault(); FUI.tab = "map"; render(); };
+  const gd = $("#go-data", el); if (gd) gd.onclick = () => { FUI.tab = "manage"; render(); };
+  const gm = $("#go-map", el); if (gm) gm.onclick = (e) => { e.preventDefault(); FUI.tab = "manage"; render(); };
   if (sel && !mobile) bindDetail(sel);
 }
 
@@ -362,7 +365,7 @@ function importWizard(kind) {
   };
   $("#iw-go", m).onclick = async () => {
     const s = await api("POST", "food/import", body(false));
-    closeModal(); toast(`식당 ${s.places}곳을 가져왔습니다.`); FUI.tab = "data"; render();
+    closeModal(); toast(`식당 ${s.places}곳을 가져왔습니다.`); FUI.tab = "manage"; render();
   };
 }
 

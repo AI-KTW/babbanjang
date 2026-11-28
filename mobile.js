@@ -1,28 +1,12 @@
 /* 밥반장 모바일·앱: 아래 탭 메뉴, 더보기, 앱 설치, 서비스 워커, 계정 */
 "use strict";
 
-const TABS = [["today", "오늘"], ["meals", "기록"], ["settle", "정산"], ["food", "맛집"]];
-const MORE = [["fund", "공동비"], ["stats", "통계"], ["settings", "설정"]];
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 let installEvt = null;
 
 function renderTabbar(p) {
-  const inMore = MORE.some(([k]) => k === p);
-  $("#tabbar").innerHTML = TABS.map(([k, t]) => `<a href="#/${k}" class="${k === p ? "on" : ""}">${ICON[k]}<span>${t}</span></a>`).join("") +
-    `<a href="#" id="more" class="${inMore ? "on" : ""}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${inMore ? PAGES.find(([k]) => k === p)[1] : "더보기"}</span></a>`;
-  $("#more").onclick = (e) => { e.preventDefault(); moreSheet(); };
-}
-
-function moreSheet() {
-  const m = modal({ title: "더보기", size: "sm sheet",
-    body: `<div class="more-list">${MORE.map(([k, t]) => `<a href="#/${k}">${ICON[k]}<span>${t}</span><i>›</i></a>`).join("")}</div>
-      <div class="more-sec"><label class="muted small">작업자 (기록에 남는 이름)</label>
-        <select id="m-actor" style="width:100%"><option value="">선택 안 함</option>${S.members.filter((x) => x.active || x.name === actor()).map((x) => `<option ${x.name === actor() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
-      <div class="more-sec" style="display:flex;gap:8px;flex-wrap:wrap">${isStandalone() ? "" : '<button class="btn" id="m-install">앱으로 설치</button>'}<a class="btn" href="/api/backup">백업 파일 받기</a></div>` });
-  $$(".more-list a", m).forEach((a) => a.addEventListener("click", () => closeModal()));
-  $("#m-actor", m).onchange = (e) => { localStorage.setItem("bb.actor", e.target.value); renderChrome(); toast(e.target.value ? `작업자: ${e.target.value}` : "작업자 선택 해제"); };
-  const ib = $("#m-install", m); if (ib) ib.onclick = installHelp;
+  $("#tabbar").innerHTML = NAV.map(([k, t]) => `<a href="#/${k}" class="${k === p ? "on" : ""}">${ICON[k]}<span>${t}</span></a>`).join("");
 }
 
 // ───────────── 앱 설치 ─────────────
