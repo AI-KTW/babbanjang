@@ -750,13 +750,15 @@ async function viewSettings(el) {
     if (!(await confirmBox(`<b>${esc(file.name)}</b><br>백업 시각 ${esc(data.exportedAt)}<br>멤버 ${data.members.length}명 · 식사 ${data.meals.length}건 · 공동비 ${data.txns.length}건<br><br>현재 데이터를 모두 지우고 이 백업으로 바꿉니다. 계속할까요?`, "복원"))) return;
     await api("POST", "restore", data); toast("복원했습니다.");
   };
-  $("#reset").onclick = () => {
-    const md = modal({ title: "전체 초기화", size: "sm",
-      body: `<p style="margin-top:0">멤버, 식사 기록, 공동비, 설정이 <b>모두 삭제</b>됩니다. 되돌릴 수 없으니 먼저 백업을 받아 두세요.</p>
-        <p>계속하려면 <b>초기화</b>를 입력하세요.</p><input type="text" id="cf" style="width:100%">`,
-      foot: `<a class="btn" href="/api/backup">먼저 백업 받기</a><span class="sp"></span><button class="btn" data-close>취소</button><button class="btn danger" id="ok" disabled>초기화</button>` });
-    $("#cf", md).oninput = (e) => ($("#ok", md).disabled = e.target.value !== "초기화");
-    $("#ok", md).onclick = async () => { await api("POST", "reset", { confirm: "초기화" }); closeModal(); toast("초기화했습니다."); };
+  $("#reset").onclick = async () => {
+    // 입력 없이 두 번 확인 (아이폰 한글 키보드·키보드 가림 문제 방지)
+    if (!(await confirmBox(`<b>멤버, 식사 기록, 공동비, 평점, 설정</b>이 모두 삭제됩니다.<br>되돌릴 수 없으니 필요하면 먼저 <b>백업 파일 받기</b>를 해 두세요.`, "계속"))) return;
+    if (!(await confirmBox(`정말 <b>모든 데이터를 삭제</b>할까요?`, "모두 삭제"))) return;
+    await api("POST", "reset", { confirm: "초기화" });
+    localStorage.removeItem("bb.onboarded");
+    UI.setSec = "members";
+    toast("초기화했습니다.");
+    location.hash = "#/today";
   };
   if (window.bindAccount) bindAccount(el);
   $("#chk-upd").onclick = () => window.checkUpdate && window.checkUpdate(true);

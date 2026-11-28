@@ -812,3 +812,17 @@ input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(23
   .hero2 .h-actions .btn{padding:0 10px;font-size:13.5px}
   .sum4 span{font-size:10.5px}
 }
+/* 하단 메뉴 잘림 방지: dvh 미지원 iOS 포함, 화면에 고정 */
+@media (max-width:820px){
+  .app{position:fixed;top:0;left:0;right:0;bottom:0;height:auto !important}
+  .tabbar{padding-bottom:max(env(safe-area-inset-bottom),6px)}
+  /* 설정: 카드가 눌려 잘리지 않게, 넘치면 영역 안에서 스크롤 */
+  .set-grid{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .set-grid>.card,.set-col>.card,.set-col>details{flex-shrink:0}
+  .set-sec.fill.on{flex:1 0 auto}
+  .modal-bg{position:fixed;inset:0}
+}
+@media (max-width:820px){
+  .set-grid .set-sec.on{flex:0 0 auto !important;min-height:auto !important;overflow:visible}
+  .set-grid .set-sec.fill.on{flex:1 0 auto !important}
+}
