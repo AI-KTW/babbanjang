@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <title>밥반장</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1E2733">
+<meta name="theme-color" content="#F6F4F3">
 <meta name="description" content="팀 점심 밥반장 순번, 식사 기록, 정산, 맛집 추천">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="밥반장">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=1.28">
-<link rel="stylesheet" href="theme.css?v=1.28">
+<link rel="stylesheet" href="style.css?v=1.29">
+<link rel="stylesheet" href="theme.css?v=1.29">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -49,23 +49,11 @@
   <nav class="tabbar" id="tabbar"></nav>
 </div>
 <div class="toasts" id="toasts"></div>
-<script>window.APP_VERSION = "1.28";</script>
-<script>
-// iOS 홈 화면 앱: 화면 높이를 상태 표시줄만큼 짧게 잡는 경우, 그 차이(--gap)만큼 메뉴바를 내려 그립니다.
-(function () {
-  var ios = /iphone|ipod/i.test(navigator.userAgent), standalone = navigator.standalone === true;
-  function fit() {
-    var gap = 0;
-    if (ios && standalone && innerHeight > innerWidth) gap = Math.max(0, Math.min(60, Math.round(screen.height - innerHeight)));
-    document.documentElement.style.setProperty("--gap", gap + "px");
-  }
-  fit(); addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 300); });
-})();
-</script>
-<script src="backend.js?v=1.28"></script>
-<script src="local.js?v=1.28"></script>
-<script src="app.js?v=1.28"></script>
-<script src="food.js?v=1.28"></script>
-<script src="mobile.js?v=1.28"></script>
+<script>window.APP_VERSION = "1.29";</script>
+<script src="backend.js?v=1.29"></script>
+<script src="local.js?v=1.29"></script>
+<script src="app.js?v=1.29"></script>
+<script src="food.js?v=1.29"></script>
+<script src="mobile.js?v=1.29"></script>
 </body>
 </html>

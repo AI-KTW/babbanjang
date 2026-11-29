@@ -201,3 +201,5 @@ html{background:#F6F4F3}
     box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 -10px 30px -18px rgba(30,39,51,.35) !important}
   .tabbar a.on::after{top:7px}
 }
+/* 메뉴바를 내리던 보정 제거: 그려지는 영역 안에 온전히 */
+:root{--gap:0px !important}
