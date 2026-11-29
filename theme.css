@@ -203,3 +203,12 @@ html{background:#F6F4F3}
 }
 /* 메뉴바를 내리던 보정 제거: 그려지는 영역 안에 온전히 */
 :root{--gap:0px !important}
+
+.area-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.area-chips .ws-chip{padding:7px 13px;border-radius:999px}
+.area-chips .ws-chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.area-form{display:flex;gap:8px}
+.area-form input{flex:1;min-width:0;height:46px}
+.area-form .btn{height:46px;padding:0 18px}
+.area-row{display:inline-flex;align-items:center;gap:4px;margin-top:8px;padding:4px 2px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
+.area-row b{color:var(--accent-d)}

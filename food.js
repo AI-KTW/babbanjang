@@ -104,14 +104,21 @@ function bindSearchChips(root) {
   $$("[data-area]", root).forEach((a) => (a.onclick = (e) => { e.preventDefault(); areaDialog(); }));
 }
 
+const BUSAN_AREAS = ["서면", "부산역", "남포동", "광복동", "해운대", "센텀시티", "광안리", "수영", "동래", "온천장", "연산동", "부산시청",
+  "부산대", "사상", "하단", "덕천", "구포", "화명", "대연동", "경성대", "영도", "기장", "정관", "명지"];
 function areaDialog() {
-  const m = modal({ title: "검색 지역", size: "sm",
-    body: `<p class="muted" style="margin-top:0">사무실 근처 동네나 역 이름을 적어 주세요. 맛집 검색어 앞에 붙어요.</p>
-      <input type="text" id="ar-v" value="${esc(area())}" placeholder="예: 광화문, 종로3가역, 여의도동" style="width:100%" maxlength="40">`,
-    foot: `<button class="btn" data-close>취소</button><button class="btn pri" id="ok">저장</button>` });
-  const go = async () => { await api("PUT", "food/settings", { area: $("#ar-v", m).value }); closeModal(); await loadFood(); render(); toast("지역을 저장했어요."); };
-  $("#ok", m).onclick = go;
-  $("#ar-v", m).onkeydown = (e) => e.key === "Enter" && go();
+  const cur = area() === "부산" ? "" : area();
+  const m = modal({ title: "동네 정하기", size: "sm sheet",
+    body: `<p class="muted" style="margin:0 0 10px">맛집 검색어 앞에 붙어요. 누르면 바로 정해져요.</p>
+      <div class="area-chips"><button class="ws-chip ${!cur ? "on" : ""}" data-pick=""><span>부산 전체</span></button>${BUSAN_AREAS.map((a) => `<button class="ws-chip ${cur === a ? "on" : ""}" data-pick="${a}"><span>${a}</span></button>`).join("")}</div>
+      <form class="area-form" id="ar-f"><input type="text" id="ar-v" value="${esc(cur)}" placeholder="직접 입력 (예: 전포동, 하단역)" maxlength="40" enterkeyhint="done"><button class="btn pri" type="submit">저장</button></form>` });
+  const save = async (v) => {
+    await api("PUT", "food/settings", { area: v.trim() });
+    closeModal(); await loadFood(); render();
+    toast(v.trim() ? `동네를 '${v.trim()}'(으)로 정했어요.` : "부산 전체에서 찾아요.");
+  };
+  $$("[data-pick]", m).forEach((b) => (b.onclick = () => save(b.dataset.pick)));
+  $("#ar-f", m).onsubmit = (e) => { e.preventDefault(); $("#ar-v", m).blur(); save($("#ar-v", m).value); };
 }
 
 function webSearchCard() {
@@ -119,6 +126,7 @@ function webSearchCard() {
     <form class="ws-form" id="ws-form"><input type="search" id="fq" value="${esc(FUI.q)}" placeholder="식당 · 메뉴 · 동네 검색" enterkeyhint="search">
       ${webOn() ? `<button class="btn" type="button" id="ws-web" title="${ENGINES[engine()][0]}에서 검색">웹</button>` : ""}</form>
     ${webOn() ? `<div class="ws-sub">${searchChipsHtml(12)}</div>` : ""}
+    ${webOn() ? `<button class="area-row" data-area>동네 <b>${esc(area() === "부산" ? "부산 전체" : area())}</b> ›</button>` : ""}
   </div>`;
 }
 
@@ -131,6 +139,7 @@ function bindWebSearch(el) {
   };
   $("#ws-form", el).onsubmit = (e) => { e.preventDefault(); $("#fq", el).blur(); };
   const sub = $(".ws-sub", el); if (sub) bindSearchChips(sub);
+  $$(".area-row[data-area]", el).forEach((b) => (b.onclick = (e) => { e.preventDefault(); areaDialog(); }));
 }
 
 function goHere(r) {
