@@ -2,7 +2,7 @@
 "use strict";
 
 let F = null; // /api/food 결과
-const FUI = { tab: "rec", filter: "all", sort: "score", q: "", sel: null, dq: "", checked: new Set(), pinMode: null, gu: "", limit: 60, here: null };
+const FUI = { tab: "rec", filter: "all", sort: "score", q: "", sel: null, dq: "", checked: new Set(), pinMode: null, gu: null, limit: 60, here: null };
 const SRC = {
   gov: '<span class="bdg gov">공무원</span>',
   cert: (k) => `<span class="bdg cert ${k === "모범음식점" ? "c-model" : k === "착한가격업소" ? "c-good" : "c-safe"}">${esc({ 모범음식점: "모범", 착한가격업소: "착한가격", 안심식당: "안심" }[k] || k)}</span>`,
@@ -44,8 +44,11 @@ async function renderHomeExtras(el) {
   if (!hs) return;
   if (webOn()) { hs.innerHTML = searchChipsHtml(8); bindSearchChips(hs); } else hs.remove();
   const box = $("#home-rec");
-  const pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ratingCount) && r.parts.recent === 0);
-  const top = pool.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 5);
+  const ai = areaInfo();
+  let pool = F.items.filter((r) => !r.hidden && (r.govVisits || r.certs.length || r.ratingCount) && r.parts.recent === 0);
+  if (ai) { const near = pool.filter((r) => areaRank(r, ai) > 0); if (near.length) pool = near; }
+  const top = pool.sort((a, b) => areaRank(b, ai) - areaRank(a, ai) || b.score - a.score || daySeed(a.id) - daySeed(b.id)).slice(0, 5);
+  const ttl = $("#home-grid .hd h2"); if (ttl) ttl.textContent = ai ? `${ai.name} 점심 추천` : "오늘 점심 추천";
   box.innerHTML = top.map((r, i) => `<div class="rec-mini">
       <span class="rank">${i + 1}</span><div class="nm"><b>${esc(r.name)}</b> ${badges(r)}<div class="muted small">${[r.gu, r.menu && esc(r.menu.slice(0, 20)), r.lastVisit ? `마지막 방문 ${fmtDate(r.lastVisit)}` : ""].filter(Boolean).join(" · ")}</div></div>
       <span class="score">${r.score}</span><button class="btn sm" data-go="${r.id}"><span class="only-desk">여기로 </span>가기</button></div>`).join("");
@@ -114,6 +117,7 @@ function areaDialog() {
       <form class="area-form" id="ar-f"><input type="text" id="ar-v" value="${esc(cur)}" placeholder="직접 입력 (예: 전포동, 하단역)" maxlength="40" enterkeyhint="done"><button class="btn pri" type="submit">저장</button></form>` });
   const save = async (v) => {
     await api("PUT", "food/settings", { area: v.trim() });
+    FUI.gu = null; FUI.sel = null; FUI.limit = 60;
     closeModal(); await loadFood(); render();
     toast(v.trim() ? `동네를 '${v.trim()}'(으)로 정했어요.` : "부산 전체에서 찾아요.");
   };
@@ -173,6 +177,33 @@ const kmBetween = (a, b) => {
 const daySeed = (id) => { let h = 2166136261; for (const c of S.today + ":" + id) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 const distTxt = (r) => (r.km != null ? (r.km < 1 ? `${Math.round(r.km * 1000)}m` : `${r.km.toFixed(1)}km`) : "");
 
+// 동네 → 구·동 (추천을 그 동네 중심으로)
+const AREA_MAP = {
+  서면: ["부산진구", "부전동", "전포동", "범천동", "부암동"], 부산역: ["동구", "초량동", "수정동"], 남포동: ["중구", "남포동", "창선동", "신창동", "광복동", "부평동"],
+  광복동: ["중구", "광복동", "창선동", "남포동"], 해운대: ["해운대구", "우동", "중동", "좌동"], 센텀시티: ["해운대구", "우동", "재송동"],
+  광안리: ["수영구", "광안동", "민락동"], 수영: ["수영구", "수영동", "망미동", "광안동"], 동래: ["동래구", "온천동", "명륜동", "수안동", "복천동"],
+  온천장: ["동래구", "온천동"], 연산동: ["연제구", "연산동"], 부산시청: ["연제구", "연산동", "거제동"], 부산대: ["금정구", "장전동", "부곡동"],
+  사상: ["사상구", "괘법동", "감전동", "주례동"], 하단: ["사하구", "하단동", "당리동"], 덕천: ["북구", "덕천동", "만덕동"], 구포: ["북구", "구포동"],
+  화명: ["북구", "화명동", "금곡동"], 대연동: ["남구", "대연동"], 경성대: ["남구", "대연동"], 영도: ["영도구"], 기장: ["기장군", "기장읍"],
+  정관: ["기장군", "정관읍"], 명지: ["강서구", "명지동"],
+};
+function areaInfo() {
+  const a = area();
+  if (!a || a === "부산") return null;
+  if (AREA_MAP[a]) { const [gu, ...dongs] = AREA_MAP[a]; return { name: a, gu, dongs }; }
+  const key = a.replace(/역$/, "");
+  if (BB.GU_LIST.includes(key)) return { name: a, gu: key, dongs: [] };
+  const hit = F.items.find((r) => (r.address || "").includes(key)); // 직접 입력한 동네: 주소에 들어 있으면 그 구로
+  return { name: a, gu: hit ? hit.gu : "", dongs: [key] };
+}
+/** 2: 그 동, 1: 같은 구, 0: 다른 곳 */
+function areaRank(r, ai) {
+  if (!ai) return 0;
+  const addr = r.address || "";
+  if (ai.dongs.some((d) => addr.includes(d))) return 2;
+  return ai.gu && r.gu === ai.gu ? 1 : 0;
+}
+
 function filtered() {
   const today = new Date(S.today + "T00:00:00");
   let list = F.items.filter((r) => !r.hidden);
@@ -182,7 +213,12 @@ function filtered() {
   if (f === "safe") list = list.filter((r) => r.certs.includes("안심식당"));
   if (f === "mine") list = list.filter((r) => r.teamVisits || r.ratingCount || r.origin !== "공공데이터");
   if (f === "new") list = list.filter((r) => !r.teamVisits);
-  if (FUI.gu) list = list.filter((r) => r.gu === FUI.gu);
+  const ai = areaInfo();
+  if (FUI.gu === null || FUI.gu === undefined) FUI.gu = ai ? "__area" : "";
+  if (FUI.gu === "__area" && !ai) FUI.gu = "";
+  if (FUI.gu === "__area") list = list.filter((r) => areaRank(r, ai) > 0);
+  else if (FUI.gu) list = list.filter((r) => r.gu === FUI.gu);
+  const ar = FUI.gu === "__area" ? (r) => areaRank(r, ai) : () => 0;
   if (FUI.sort === "near" && FUI.here) {
     list.forEach((r) => (r.km = r.lat != null ? kmBetween(FUI.here, r) : null));
     list = list.filter((r) => r.km != null).sort((a, b) => a.km - b.km);
@@ -190,7 +226,7 @@ function filtered() {
   }
   if (FUI.q) { const q = FUI.q.toLowerCase(); list = list.filter((r) => (r.name + r.menu + r.address).toLowerCase().includes(q)); }
   if (FUI.sort === "walk") list.sort((a, b) => (a.walk ?? 1e9) - (b.walk ?? 1e9) || b.score - a.score);
-  else list.sort((a, b) => b.score - a.score || daySeed(a.id) - daySeed(b.id));
+  else list.sort((a, b) => ar(b) - ar(a) || b.score - a.score || daySeed(a.id) - daySeed(b.id));
   void today;
   return list;
 }
@@ -232,7 +268,7 @@ function foodRec(el) {
   el.innerHTML = webSearchCard() + `
   <div class="toolbar food-tools">
     <div class="seg" id="ff">${FL.map(([k, t]) => `<button data-v="${k}" class="${FUI.filter === k ? "on" : ""}">${t}</button>`).join("")}</div>
-    <select id="fgu"><option value="">부산 전체</option>${BB.GU_LIST.filter((g) => guCount[g]).map((g) => `<option value="${g}" ${FUI.gu === g ? "selected" : ""}>${g} (${guCount[g]})</option>`).join("")}</select>
+    <select id="fgu">${(() => { const ai = areaInfo(); return ai ? `<option value="__area" ${FUI.gu === "__area" ? "selected" : ""}>📍 ${esc(ai.name)} 주변 (${F.items.filter((r) => !r.hidden && areaRank(r, ai) > 0).length})</option>` : ""; })()}<option value="" ${FUI.gu === "" ? "selected" : ""}>부산 전체</option>${BB.GU_LIST.filter((g) => guCount[g]).map((g) => `<option value="${g}" ${FUI.gu === g ? "selected" : ""}>${g} (${guCount[g]})</option>`).join("")}</select>
     <div class="seg" id="fs"><button data-v="score" class="${FUI.sort === "score" ? "on" : ""}">추천순</button><button data-v="near" class="${FUI.sort === "near" ? "on" : ""}">내 주변</button></div>
     <span class="sp"></span><span class="muted small">${list.length}곳</span>
   </div>
